@@ -120,7 +120,17 @@ export function Viewport3D({ parts, selectedPartId }: Viewport3DProps) {
         roughness: 0.6,
       });
       const mesh = new THREE.Mesh(part.geometry, material);
-      mesh.position.set(0, 0, 0);
+      mesh.position.set(part.position.x, part.position.y, part.position.z);
+      const rotationInRadians = {
+        x: (part.rotation.x * Math.PI) / 180,
+        y: (part.rotation.y * Math.PI) / 180,
+        z: (part.rotation.z * Math.PI) / 180,
+      };
+      mesh.rotation.set(
+        rotationInRadians.x,
+        rotationInRadians.y,
+        rotationInRadians.z,
+      );
       mesh.userData.partId = part.id;
       partsGroup.add(mesh);
     }
@@ -180,4 +190,3 @@ function disposeMaterial(material: THREE.Material | THREE.Material[]) {
 
   material.dispose();
 }
-

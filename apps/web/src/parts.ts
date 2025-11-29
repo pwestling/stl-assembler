@@ -5,5 +5,14 @@ export interface Part {
   name: string;
   geometry: THREE.BufferGeometry;
   triangleCount: number;
+  position: {
+    x: number;
+    y: number;
+    z: number;
+  };
+  rotation: {
+    x: number;
+    y: number;
+    z: number;
+  };
 }
-

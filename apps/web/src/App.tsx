@@ -27,6 +27,8 @@ export function App() {
             name: file.name,
             geometry: loaded.geometry,
             triangleCount: loaded.triangleCount,
+            position: { x: 0, y: 0, z: 0 },
+            rotation: { x: 0, y: 0, z: 0 },
           });
         } catch (error) {
           // eslint-disable-next-line no-console
