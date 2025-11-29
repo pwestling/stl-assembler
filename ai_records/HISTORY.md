@@ -27,3 +27,18 @@
   - ADR: `ai_records/scaffold-web-viewport/ADR.md`
   - TESTING: `ai_records/scaffold-web-viewport/TESTING.md`
   - COMMITS: `ai_records/scaffold-web-viewport/COMMITS.md`
+
+## stl-import-and-part-list
+
+- **Description**: Add STL import support to the web app and surface imported meshes as parts in the UI.
+- **Date**: 2025-11-29
+- **Summary**:
+  - Introduced a minimal `Part` model and app-level state for managing parts and selection.
+  - Implemented an STL loader utility that supports both binary and ASCII STL parsing, plus a small Bun-based test harness.
+  - Wired an “Import STL files…” control in the header to load one or more STL files and render them as meshes in the Three.js viewport.
+  - Added a dedicated Parts panel in the sidebar that lists imported parts, shows triangle counts, and lets the user select a part, with matching highlight feedback in the viewport.
+- **Files**:
+  - PLAN: `ai_records/stl-import-and-part-list/PLAN.md`
+  - ADR: `ai_records/stl-import-and-part-list/ADR.md`
+  - TESTING: `ai_records/stl-import-and-part-list/TESTING.md`
+  - COMMITS: `ai_records/stl-import-and-part-list/COMMITS.md`
