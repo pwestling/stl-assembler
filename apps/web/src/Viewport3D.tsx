@@ -1,10 +1,17 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { Part } from "./parts";
 
-export function Viewport3D() {
+interface Viewport3DProps {
+  parts: Part[];
+  selectedPartId: string | null;
+}
+
+export function Viewport3D({ parts, selectedPartId }: Viewport3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const frameIdRef = useRef<number | null>(null);
+  const partsGroupRef = useRef<THREE.Group | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -39,15 +46,9 @@ export function Viewport3D() {
     const axes = new THREE.AxesHelper(1.5);
     scene.add(axes);
 
-    const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
-    const cubeMaterial = new THREE.MeshStandardMaterial({
-      color: 0x3f82ff,
-      metalness: 0.1,
-      roughness: 0.6,
-    });
-    const cube = new THREE.Mesh(cubeGeometry, cubeMaterial);
-    cube.position.set(0, 0.5, 0);
-    scene.add(cube);
+    const partsGroup = new THREE.Group();
+    scene.add(partsGroup);
+    partsGroupRef.current = partsGroup;
 
     const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
     directionalLight.position.set(4, 6, 2);
@@ -86,11 +87,97 @@ export function Viewport3D() {
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
-      cubeGeometry.dispose();
-      cubeMaterial.dispose();
+
+      if (partsGroupRef.current) {
+        partsGroupRef.current.traverse((object) => {
+          if (object instanceof THREE.Mesh) {
+            disposeMaterial(object.material);
+          }
+        });
+        partsGroupRef.current.clear();
+        partsGroupRef.current = null;
+      }
     };
   }, []);
 
+  useEffect(() => {
+    const partsGroup = partsGroupRef.current;
+    if (!partsGroup) {
+      return;
+    }
+
+    for (const child of [...partsGroup.children]) {
+      partsGroup.remove(child);
+      if (child instanceof THREE.Mesh) {
+        disposeMaterial(child.material);
+      }
+    }
+
+    for (const part of parts) {
+      const material = new THREE.MeshStandardMaterial({
+        color: 0x3f82ff,
+        metalness: 0.1,
+        roughness: 0.6,
+      });
+      const mesh = new THREE.Mesh(part.geometry, material);
+      mesh.position.set(0, 0, 0);
+      mesh.userData.partId = part.id;
+      partsGroup.add(mesh);
+    }
+
+    updateSelectionHighlight(partsGroup, selectedPartId);
+  }, [parts, selectedPartId]);
+
   return <div ref={containerRef} className="viewport-root" />;
+}
+
+function updateSelectionHighlight(
+  group: THREE.Group,
+  selectedPartId: string | null,
+) {
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) {
+      return;
+    }
+
+    const material = object.material;
+    const isSelected = object.userData.partId === selectedPartId;
+
+    if (Array.isArray(material)) {
+      for (const entry of material) {
+        applyHighlight(entry, isSelected);
+      }
+    } else {
+      applyHighlight(material, isSelected);
+    }
+  });
+}
+
+function applyHighlight(
+  material: THREE.Material,
+  isSelected: boolean,
+) {
+  if (!(material instanceof THREE.MeshStandardMaterial)) {
+    return;
+  }
+
+  if (isSelected) {
+    material.emissive.setHex(0x3f82ff);
+    material.emissiveIntensity = 0.6;
+  } else {
+    material.emissive.setHex(0x000000);
+    material.emissiveIntensity = 0;
+  }
+}
+
+function disposeMaterial(material: THREE.Material | THREE.Material[]) {
+  if (Array.isArray(material)) {
+    for (const entry of material) {
+      entry.dispose();
+    }
+    return;
+  }
+
+  material.dispose();
 }
 
