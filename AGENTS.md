@@ -294,7 +294,15 @@ For each planned commit in `COMMITS.md`, follow this loop:
 7. **Update ADR.md if Needed**
    - If any new decisions were made or previous ones changed, add or update ADR entries.
 
+8. **Commit the changes**
+   - use the git MCP to commit all of the above changes. Note, you do not have access to git via cli, you must use the git mcp tool
+  
+
 Repeat this loop until all planned commits are DONE.
+
+DO NOT stop in the middle of an effort unless you need clarification from a human, or the effort is fully complete.
+If the effort is complete, say so, so not offer to do work beyond the effort.
+If the effort is not complete, the human will tell you to continue. Do not stop to ask, simply continue.
 
 If you discover mid-effort that the plan is flawed or incomplete:
 
