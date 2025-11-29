@@ -1,0 +1,1 @@
+I'm switching to your pro mode to get you to think for a long time and do a really good job. Take what we've talked about, if there are gaps use your best judgement, and produce on the canvas a document like what an excellent product manager and a super senior high level staff architect developer would hand off to a team's tech lead to start the project.
