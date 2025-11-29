@@ -55,3 +55,18 @@
   - ADR: `ai_records/add-local-dev-bin-script/ADR.md`
   - TESTING: `ai_records/add-local-dev-bin-script/TESTING.md`
   - COMMITS: `ai_records/add-local-dev-bin-script/COMMITS.md`
+
+## per-part-transforms-and-focus
+
+- **Description**: Add per-part transform support and a frame-selected control to make inspecting and positioning parts possible.
+- **Date**: 2025-11-29
+- **Summary**:
+  - Extended the `Part` model with serializable position and rotation fields.
+  - Updated the Three.js viewport to apply each part's transform when creating meshes.
+  - Added sidebar controls to edit the selected part's position and rotation in degrees.
+  - Introduced a "Frame selected part" button that recenters the camera on the selected part using its bounding box.
+- **Files**:
+  - PLAN: `ai_records/per-part-transforms-and-focus/PLAN.md`
+  - ADR: `ai_records/per-part-transforms-and-focus/ADR.md`
+  - TESTING: `ai_records/per-part-transforms-and-focus/TESTING.md`
+  - COMMITS: `ai_records/per-part-transforms-and-focus/COMMITS.md`
