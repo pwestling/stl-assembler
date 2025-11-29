@@ -341,8 +341,6 @@ After all commits for an effort are complete:
 
 `HISTORY.md` is the primary index for past efforts. Keep entries brief but informative.
 
-## 11. Merge to master
-when all commits and history and all other file changes are complete, use the git mcp to switch to the master branch, and merge the branch for the effort
 ---
 
 ## Behavioral Rules for Agents
