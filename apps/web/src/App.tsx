@@ -4,6 +4,7 @@ import { PartsPanel } from "./PartsPanel";
 import type {
   Connector,
   ConnectorSphere,
+  ConnectorSocket,
   Part,
   PartTransformUpdate,
 } from "./parts";
@@ -16,6 +17,8 @@ export function App() {
   const [selectedConnectorId, setSelectedConnectorId] =
     useState<string | null>(null);
   const [isAddingBallConnector, setIsAddingBallConnector] =
+    useState(false);
+  const [isAddingSocketConnector, setIsAddingSocketConnector] =
     useState(false);
   const viewportRef = useRef<Viewport3DHandle | null>(null);
 
@@ -103,6 +106,15 @@ export function App() {
       return;
     }
     setIsAddingBallConnector((current) => !current);
+    setIsAddingSocketConnector(false);
+  }, [selectedPartId]);
+
+  const handleToggleAddSocketConnector = useCallback(() => {
+    if (!selectedPartId) {
+      return;
+    }
+    setIsAddingSocketConnector((current) => !current);
+    setIsAddingBallConnector(false);
   }, [selectedPartId]);
 
   const handleCreateBallConnector = useCallback(
@@ -129,6 +141,38 @@ export function App() {
         }),
       );
       setIsAddingBallConnector(false);
+    },
+    [],
+  );
+
+  const handleCreateSocketConnector = useCallback(
+    (options: { partId: string; socket: ConnectorSocket }) => {
+      setParts((current) =>
+        current.map((part) => {
+          if (part.id !== options.partId) {
+            return part;
+          }
+
+          const existingConnectors = part.connectors ?? [];
+          const existingSockets = existingConnectors.filter(
+            (connector) => connector.type === "socket",
+          );
+
+          const newConnector: Connector = {
+            id: createConnectorId(),
+            partId: options.partId,
+            type: "socket",
+            label: `Socket ${existingSockets.length + 1}`,
+            socket: options.socket,
+          };
+
+          return {
+            ...part,
+            connectors: [...existingConnectors, newConnector],
+          };
+        }),
+      );
+      setIsAddingSocketConnector(false);
     },
     [],
   );
@@ -170,6 +214,16 @@ export function App() {
               ? "Click points for ball…"
               : "Add ball connector"}
           </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleToggleAddSocketConnector}
+            disabled={!selectedPartId}
+          >
+            {isAddingSocketConnector
+              ? "Click points for socket…"
+              : "Add socket connector"}
+          </button>
         </div>
       </header>
       <div className="app-body">
@@ -207,6 +261,8 @@ export function App() {
             selectedConnectorId={selectedConnectorId}
             isAddingBallConnector={isAddingBallConnector}
             onCreateBallConnector={handleCreateBallConnector}
+            isAddingSocketConnector={isAddingSocketConnector}
+            onCreateSocketConnector={handleCreateSocketConnector}
           />
         </main>
       </div>

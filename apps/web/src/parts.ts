@@ -13,7 +13,7 @@ export interface PartTransform {
   };
 }
 
-export type ConnectorType = "ball";
+export type ConnectorType = "ball" | "socket";
 
 export interface ConnectorSphere {
   center: {
@@ -24,13 +24,37 @@ export interface ConnectorSphere {
   radius: number;
 }
 
-export interface Connector {
+export interface ConnectorSocket {
+  center: {
+    x: number;
+    y: number;
+    z: number;
+  };
+  radius: number;
+  axis: {
+    x: number;
+    y: number;
+    z: number;
+  };
+}
+
+export interface BallConnector {
   id: string;
   partId: string;
-  type: ConnectorType;
+  type: "ball";
   label: string;
   sphere: ConnectorSphere;
 }
+
+export interface SocketConnector {
+  id: string;
+  partId: string;
+  type: "socket";
+  label: string;
+  socket: ConnectorSocket;
+}
+
+export type Connector = BallConnector | SocketConnector;
 
 export interface Part {
   id: string;

@@ -3,9 +3,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type {
   ConnectorSphere,
+  ConnectorSocket,
   Part,
 } from "./parts";
 import { fitSphereToPoints } from "./geometry/fitSphere";
+import { fitPlaneNormalToPoints } from "./geometry/fitPlane";
 
 interface Viewport3DProps {
   parts: Part[];
@@ -15,6 +17,11 @@ interface Viewport3DProps {
   onCreateBallConnector: (options: {
     partId: string;
     sphere: ConnectorSphere;
+  }) => void;
+  isAddingSocketConnector: boolean;
+  onCreateSocketConnector: (options: {
+    partId: string;
+    socket: ConnectorSocket;
   }) => void;
 }
 
@@ -32,6 +39,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       selectedConnectorId,
       isAddingBallConnector,
       onCreateBallConnector,
+      isAddingSocketConnector,
+      onCreateSocketConnector,
     },
     ref,
   ) => {
@@ -43,6 +52,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     const raycasterRef = useRef(new THREE.Raycaster());
     const samplesRef = useRef<{
       partId: string;
+      mode: "ball" | "socket";
       points: THREE.Vector3[];
     } | null>(null);
 
@@ -170,37 +180,63 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
 
       if (part.connectors) {
         for (const connector of part.connectors) {
-          if (connector.type !== "ball") {
-            continue;
+          if (connector.type === "ball") {
+            const connectorMaterial = new THREE.MeshStandardMaterial({
+              color: 0xffcc00,
+              metalness: 0.0,
+              roughness: 0.3,
+              transparent: true,
+              opacity: 0.9,
+            });
+
+            const connectorMesh = new THREE.Mesh(
+              CONNECTOR_SPHERE_GEOMETRY,
+              connectorMaterial,
+            );
+            connectorMesh.scale.set(
+              connector.sphere.radius,
+              connector.sphere.radius,
+              connector.sphere.radius,
+            );
+            connectorMesh.position.set(
+              connector.sphere.center.x,
+              connector.sphere.center.y,
+              connector.sphere.center.z,
+            );
+
+            connectorMesh.userData.partId = part.id;
+            connectorMesh.userData.connectorId = connector.id;
+
+            mesh.add(connectorMesh);
+          } else if (connector.type === "socket") {
+            const connectorMaterial = new THREE.MeshStandardMaterial({
+              color: 0xff6699,
+              metalness: 0.0,
+              roughness: 0.3,
+              transparent: true,
+              opacity: 0.9,
+            });
+
+            const connectorMesh = new THREE.Mesh(
+              CONNECTOR_SPHERE_GEOMETRY,
+              connectorMaterial,
+            );
+            connectorMesh.scale.set(
+              connector.socket.radius,
+              connector.socket.radius,
+              connector.socket.radius,
+            );
+            connectorMesh.position.set(
+              connector.socket.center.x,
+              connector.socket.center.y,
+              connector.socket.center.z,
+            );
+
+            connectorMesh.userData.partId = part.id;
+            connectorMesh.userData.connectorId = connector.id;
+
+            mesh.add(connectorMesh);
           }
-
-          const connectorMaterial = new THREE.MeshStandardMaterial({
-            color: 0xffcc00,
-            metalness: 0.0,
-            roughness: 0.3,
-            transparent: true,
-            opacity: 0.9,
-          });
-
-          const connectorMesh = new THREE.Mesh(
-            CONNECTOR_SPHERE_GEOMETRY,
-            connectorMaterial,
-          );
-          connectorMesh.scale.set(
-            connector.sphere.radius,
-            connector.sphere.radius,
-            connector.sphere.radius,
-          );
-          connectorMesh.position.set(
-            connector.sphere.center.x,
-            connector.sphere.center.y,
-            connector.sphere.center.z,
-          );
-
-          connectorMesh.userData.partId = part.id;
-          connectorMesh.userData.connectorId = connector.id;
-
-          mesh.add(connectorMesh);
         }
       }
 
@@ -264,7 +300,10 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
   function handlePointerDown(
     event: React.PointerEvent<HTMLDivElement>,
   ): void {
-    if (!isAddingBallConnector || !selectedPartId) {
+    if (
+      (!isAddingBallConnector && !isAddingSocketConnector) ||
+      !selectedPartId
+    ) {
       return;
     }
 
@@ -313,14 +352,27 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     const worldPoint = hit.point.clone();
     const localPoint = hitObject.worldToLocal(worldPoint);
 
+    const mode: "ball" | "socket" = isAddingBallConnector
+      ? "ball"
+      : "socket";
+
     const existing = samplesRef.current;
     if (!existing || existing.partId !== selectedPartId) {
       samplesRef.current = {
         partId: selectedPartId,
+        mode,
         points: [localPoint],
       };
     } else {
-      existing.points.push(localPoint);
+      if (existing.mode !== mode) {
+        samplesRef.current = {
+          partId: selectedPartId,
+          mode,
+          points: [localPoint],
+        };
+      } else {
+        existing.points.push(localPoint);
+      }
     }
 
     const current = samplesRef.current;
@@ -333,30 +385,55 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       return;
     }
 
-    const fitResult = fitSphereToPoints(
-      current.points.map((point) => ({
-        x: point.x,
-        y: point.y,
-        z: point.z,
-      })),
-    );
+    const samplePoints = current.points.map((point) => ({
+      x: point.x,
+      y: point.y,
+      z: point.z,
+    }));
+
+    const fitResult = fitSphereToPoints(samplePoints);
 
     if (!fitResult) {
       samplesRef.current = null;
       return;
     }
 
-    onCreateBallConnector({
-      partId: selectedPartId,
-      sphere: {
-        center: {
-          x: fitResult.center.x,
-          y: fitResult.center.y,
-          z: fitResult.center.z,
+    if (current.mode === "ball") {
+      onCreateBallConnector({
+        partId: selectedPartId,
+        sphere: {
+          center: {
+            x: fitResult.center.x,
+            y: fitResult.center.y,
+            z: fitResult.center.z,
+          },
+          radius: fitResult.radius,
         },
-        radius: fitResult.radius,
-      },
-    });
+      });
+    } else {
+      const planeResult = fitPlaneNormalToPoints(samplePoints);
+      if (!planeResult) {
+        samplesRef.current = null;
+        return;
+      }
+
+      onCreateSocketConnector({
+        partId: selectedPartId,
+        socket: {
+          center: {
+            x: fitResult.center.x,
+            y: fitResult.center.y,
+            z: fitResult.center.z,
+          },
+          radius: fitResult.radius,
+          axis: {
+            x: planeResult.normal.x,
+            y: planeResult.normal.y,
+            z: planeResult.normal.z,
+          },
+        },
+      });
+    }
 
     samplesRef.current = null;
   }
