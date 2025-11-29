@@ -42,3 +42,16 @@
   - ADR: `ai_records/stl-import-and-part-list/ADR.md`
   - TESTING: `ai_records/stl-import-and-part-list/TESTING.md`
   - COMMITS: `ai_records/stl-import-and-part-list/COMMITS.md`
+
+## add-local-dev-bin-script
+
+- **Description**: Add a bin script to simplify starting the main web app during local development.
+- **Date**: 2025-11-29
+- **Summary**:
+  - Introduced `bin/local-dev.sh`, which resolves the repo root, checks for `bun` on the PATH, and runs `bun run web:dev`.
+  - Updated the root `README.md` with a “Convenience: bin/local-dev.sh” section documenting how and when to use the script.
+- **Files**:
+  - PLAN: `ai_records/add-local-dev-bin-script/PLAN.md`
+  - ADR: `ai_records/add-local-dev-bin-script/ADR.md`
+  - TESTING: `ai_records/add-local-dev-bin-script/TESTING.md`
+  - COMMITS: `ai_records/add-local-dev-bin-script/COMMITS.md`
