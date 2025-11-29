@@ -13,6 +13,8 @@ import "./styles.css";
 export function App() {
   const [parts, setParts] = useState<Part[]>([]);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
+  const [selectedConnectorId, setSelectedConnectorId] =
+    useState<string | null>(null);
   const [isAddingBallConnector, setIsAddingBallConnector] =
     useState(false);
   const viewportRef = useRef<Viewport3DHandle | null>(null);
@@ -90,6 +92,11 @@ export function App() {
       viewportRef.current.frameSelectedPart();
     }
   }, [selectedPartId]);
+
+  const handleSelectPart = useCallback((partId: string) => {
+    setSelectedPartId(partId);
+    setSelectedConnectorId(null);
+  }, []);
 
   const handleToggleAddBallConnector = useCallback(() => {
     if (!selectedPartId) {
@@ -170,8 +177,26 @@ export function App() {
           <PartsPanel
             parts={parts}
             selectedPartId={selectedPartId}
-            onSelectPart={setSelectedPartId}
+            onSelectPart={handleSelectPart}
             onChangePartTransform={handleChangePartTransform}
+            selectedConnectorId={selectedConnectorId}
+            onSelectConnector={setSelectedConnectorId}
+            onDeleteConnector={(partId, connectorId) => {
+              setParts((current) =>
+                current.map((part) => {
+                  if (part.id !== partId || !part.connectors) {
+                    return part;
+                  }
+                  const nextConnectors = part.connectors.filter(
+                    (connector) => connector.id !== connectorId,
+                  );
+                  return { ...part, connectors: nextConnectors };
+                }),
+              );
+              setSelectedConnectorId((current) =>
+                current === connectorId ? null : current,
+              );
+            }}
           />
         </aside>
         <main className="app-main">
@@ -179,6 +204,7 @@ export function App() {
             ref={viewportRef}
             parts={parts}
             selectedPartId={selectedPartId}
+            selectedConnectorId={selectedConnectorId}
             isAddingBallConnector={isAddingBallConnector}
             onCreateBallConnector={handleCreateBallConnector}
           />

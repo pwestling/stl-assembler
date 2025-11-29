@@ -10,6 +10,7 @@ import { fitSphereToPoints } from "./geometry/fitSphere";
 interface Viewport3DProps {
   parts: Part[];
   selectedPartId: string | null;
+  selectedConnectorId: string | null;
   isAddingBallConnector: boolean;
   onCreateBallConnector: (options: {
     partId: string;
@@ -24,7 +25,16 @@ export interface Viewport3DHandle {
 const CONNECTOR_SPHERE_GEOMETRY = new THREE.SphereGeometry(1, 16, 12);
 
 export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
-  ({ parts, selectedPartId, isAddingBallConnector, onCreateBallConnector }, ref) => {
+  (
+    {
+      parts,
+      selectedPartId,
+      selectedConnectorId,
+      isAddingBallConnector,
+      onCreateBallConnector,
+    },
+    ref,
+  ) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const frameIdRef = useRef<number | null>(null);
     const partsGroupRef = useRef<THREE.Group | null>(null);
@@ -197,8 +207,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       partsGroup.add(mesh);
     }
 
-    updateSelectionHighlight(partsGroup, selectedPartId);
-  }, [parts, selectedPartId]);
+    updateSelectionHighlight(partsGroup, selectedPartId, selectedConnectorId);
+  }, [parts, selectedPartId, selectedConnectorId]);
 
   useImperativeHandle(
     ref,
@@ -364,6 +374,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
 function updateSelectionHighlight(
   group: THREE.Group,
   selectedPartId: string | null,
+  selectedConnectorId: string | null,
 ) {
   group.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) {
@@ -371,7 +382,10 @@ function updateSelectionHighlight(
     }
 
     const material = object.material;
-    const isSelected = object.userData.partId === selectedPartId;
+    const isSelected =
+      object.userData.partId === selectedPartId ||
+      (selectedConnectorId != null &&
+        object.userData.connectorId === selectedConnectorId);
 
     if (Array.isArray(material)) {
       for (const entry of material) {
