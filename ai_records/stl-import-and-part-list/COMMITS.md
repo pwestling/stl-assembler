@@ -1,0 +1,10 @@
+# Commit Plan – STL Import and Part List
+
+1. [DONE] Define minimal `Part` model and app-level state in `apps/web` (no
+   behavior changes visible yet).
+2. Implement STL loader utility (binary first) and unit tests for basic
+   parsing behavior.
+3. Wire STL import UI in the web app and use the loader to create parts and
+   meshes in the viewport.
+4. Add a basic parts list sidebar panel and simple selection/highlighting
+   between the list and viewport.
