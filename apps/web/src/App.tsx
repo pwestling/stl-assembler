@@ -1,6 +1,15 @@
+import { useState } from "react";
 import { Viewport3D } from "./Viewport3D";
+import type { Part } from "./parts";
 
 export function App() {
+  const [parts, setParts] = useState<Part[]>([]);
+  const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
+
+  // Placeholders for future handlers; currently unused but establish app state.
+  void setParts;
+  void setSelectedPartId;
+
   return (
     <div className="app-root">
       <header className="app-header">
