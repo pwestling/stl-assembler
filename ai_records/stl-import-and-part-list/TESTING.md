@@ -23,7 +23,8 @@
 
 ## Automation
 
-- If a test harness already exists for `apps/web`, integrate STL parser tests
-  into that harness.
-- Otherwise, keep automated testing minimal for this effort and document that
-  most verification is manual through the running app.
+- Provide a lightweight manual test harness for the STL parser:
+  - `apps/web/tools/run-stl-loader-tests.ts` can be executed with:
+    - `cd apps/web && bun run tools/run-stl-loader-tests.ts`
+  - This will run a small sanity check over both binary and ASCII STL parsing
+    paths.
