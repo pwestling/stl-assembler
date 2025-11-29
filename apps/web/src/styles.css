@@ -70,6 +70,27 @@ body,
   cursor: pointer;
 }
 
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  background-color: #ffffff;
+  font-size: 0.875rem;
+  color: #333;
+  cursor: pointer;
+}
+
+.secondary-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.secondary-button:not(:disabled):hover {
+  background-color: #f0f0f0;
+}
+
 .app-body {
   display: flex;
   flex: 1;
@@ -161,4 +182,53 @@ body,
 .parts-list-item-meta {
   font-size: 0.75rem;
   color: #666;
+}
+
+.part-transform-panel {
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #ddd;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.part-transform-title {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.part-transform-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.part-transform-group-label {
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.part-transform-row {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.part-transform-field {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.part-transform-axis-label {
+  width: 0.75rem;
+}
+
+.part-transform-input {
+  width: 4rem;
+  padding: 0.15rem 0.25rem;
+  border-radius: 3px;
+  border: 1px solid #bbb;
+  font-size: 0.75rem;
 }

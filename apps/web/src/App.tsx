@@ -1,13 +1,14 @@
-import { useCallback, useState } from "react";
-import { Viewport3D } from "./Viewport3D";
+import { useCallback, useRef, useState } from "react";
+import { Viewport3D, type Viewport3DHandle } from "./Viewport3D";
 import { PartsPanel } from "./PartsPanel";
-import type { Part } from "./parts";
+import type { Part, PartTransformUpdate } from "./parts";
 import { loadStlFromFile } from "./stlLoader";
 import "./styles.css";
 
 export function App() {
   const [parts, setParts] = useState<Part[]>([]);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
+  const viewportRef = useRef<Viewport3DHandle | null>(null);
 
   const handleFileInputChange = useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -50,13 +51,46 @@ export function App() {
     [selectedPartId],
   );
 
+  const handleChangePartTransform = useCallback(
+    (partId: string, update: PartTransformUpdate) => {
+      setParts((current) =>
+        current.map((part) => {
+          if (part.id !== partId) {
+            return part;
+          }
+          return {
+            ...part,
+            position: {
+              ...part.position,
+              ...(update.position ?? {}),
+            },
+            rotation: {
+              ...part.rotation,
+              ...(update.rotation ?? {}),
+            },
+          };
+        }),
+      );
+    },
+    [],
+  );
+
+  const handleFrameSelectedPart = useCallback(() => {
+    if (!selectedPartId) {
+      return;
+    }
+    if (viewportRef.current) {
+      viewportRef.current.frameSelectedPart();
+    }
+  }, [selectedPartId]);
+
   return (
     <div className="app-root">
       <header className="app-header">
         <div className="app-header-title">
           <h1>STL Joint Assembler</h1>
           <span className="app-header-subtitle">
-            Import STLs and view parts
+            Import STLs, adjust transforms, and inspect parts
           </span>
         </div>
         <div className="app-header-actions">
@@ -69,6 +103,14 @@ export function App() {
               onChange={handleFileInputChange}
             />
           </label>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleFrameSelectedPart}
+            disabled={!selectedPartId}
+          >
+            Frame selected part
+          </button>
         </div>
       </header>
       <div className="app-body">
@@ -77,10 +119,15 @@ export function App() {
             parts={parts}
             selectedPartId={selectedPartId}
             onSelectPart={setSelectedPartId}
+            onChangePartTransform={handleChangePartTransform}
           />
         </aside>
         <main className="app-main">
-          <Viewport3D parts={parts} selectedPartId={selectedPartId} />
+          <Viewport3D
+            ref={viewportRef}
+            parts={parts}
+            selectedPartId={selectedPartId}
+          />
         </main>
       </div>
     </div>

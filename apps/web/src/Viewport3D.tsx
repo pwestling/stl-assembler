@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Part } from "./parts";
@@ -8,10 +8,17 @@ interface Viewport3DProps {
   selectedPartId: string | null;
 }
 
-export function Viewport3D({ parts, selectedPartId }: Viewport3DProps) {
+export interface Viewport3DHandle {
+  frameSelectedPart: () => void;
+}
+
+export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
+  ({ parts, selectedPartId }, ref) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const frameIdRef = useRef<number | null>(null);
   const partsGroupRef = useRef<THREE.Group | null>(null);
+    const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+    const controlsRef = useRef<OrbitControls | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -22,23 +29,25 @@ export function Viewport3D({ parts, selectedPartId }: Viewport3DProps) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x111111);
 
-    const camera = new THREE.PerspectiveCamera(
+      const camera = new THREE.PerspectiveCamera(
       60,
       container.clientWidth / container.clientHeight,
       0.1,
       1000,
     );
     camera.position.set(0, 2, 4);
+      cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(container.clientWidth, container.clientHeight);
     container.appendChild(renderer.domElement);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
+      const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.target.set(0, 0.5, 0);
+      controlsRef.current = controls;
 
     const grid = new THREE.GridHelper(10, 10);
     scene.add(grid);
@@ -100,7 +109,7 @@ export function Viewport3D({ parts, selectedPartId }: Viewport3DProps) {
     };
   }, []);
 
-  useEffect(() => {
+    useEffect(() => {
     const partsGroup = partsGroupRef.current;
     if (!partsGroup) {
       return;
@@ -135,11 +144,63 @@ export function Viewport3D({ parts, selectedPartId }: Viewport3DProps) {
       partsGroup.add(mesh);
     }
 
-    updateSelectionHighlight(partsGroup, selectedPartId);
-  }, [parts, selectedPartId]);
+      updateSelectionHighlight(partsGroup, selectedPartId);
+    }, [parts, selectedPartId]);
 
-  return <div ref={containerRef} className="viewport-root" />;
-}
+    useImperativeHandle(
+      ref,
+      () => ({
+        frameSelectedPart: () => {
+          const partsGroup = partsGroupRef.current;
+          const camera = cameraRef.current;
+          const controls = controlsRef.current;
+          if (!partsGroup || !camera || !controls) {
+            return;
+          }
+
+          let targetMesh: THREE.Mesh | null = null;
+          partsGroup.traverse((object) => {
+            if (
+              object instanceof THREE.Mesh &&
+              object.userData.partId === selectedPartId
+            ) {
+              targetMesh = object;
+            }
+          });
+
+          if (!targetMesh) {
+            return;
+          }
+
+          const box = new THREE.Box3().setFromObject(targetMesh);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const maxSize = Math.max(size.x, size.y, size.z);
+          const distance =
+            maxSize === 0
+              ? 2
+              : (maxSize * 2.5) /
+                Math.tan((camera.fov * Math.PI) / 360);
+
+          const direction = new THREE.Vector3()
+            .subVectors(camera.position, controls.target)
+            .normalize();
+          const newPosition = center
+            .clone()
+            .add(direction.multiplyScalar(distance));
+
+          controls.target.copy(center);
+          camera.position.copy(newPosition);
+          camera.updateProjectionMatrix();
+          controls.update();
+        },
+      }),
+      [selectedPartId],
+    );
+
+    return <div ref={containerRef} className="viewport-root" />;
+  },
+);
 
 function updateSelectionHighlight(
   group: THREE.Group,

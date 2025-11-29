@@ -1,17 +1,77 @@
-import type { Part } from "./parts";
+import type { Part, PartTransformUpdate } from "./parts";
 
 interface PartsPanelProps {
   parts: Part[];
   selectedPartId: string | null;
   onSelectPart: (partId: string) => void;
+  onChangePartTransform: (partId: string, update: PartTransformUpdate) => void;
 }
 
 export function PartsPanel({
   parts,
   selectedPartId,
   onSelectPart,
+  onChangePartTransform,
 }: PartsPanelProps) {
   const hasParts = parts.length > 0;
+  const selectedPart =
+    parts.find((part) => part.id === selectedPartId) ?? null;
+
+  function handlePositionChange(
+    axis: "x" | "y" | "z",
+    rawValue: string,
+  ): void {
+    if (!selectedPart) {
+      return;
+    }
+
+    const nextValue = Number.parseFloat(rawValue);
+    if (!Number.isFinite(nextValue)) {
+      return;
+    }
+
+    if (axis === "x") {
+      onChangePartTransform(selectedPart.id, {
+        position: { x: nextValue },
+      });
+    } else if (axis === "y") {
+      onChangePartTransform(selectedPart.id, {
+        position: { y: nextValue },
+      });
+    } else {
+      onChangePartTransform(selectedPart.id, {
+        position: { z: nextValue },
+      });
+    }
+  }
+
+  function handleRotationChange(
+    axis: "x" | "y" | "z",
+    rawValue: string,
+  ): void {
+    if (!selectedPart) {
+      return;
+    }
+
+    const nextValue = Number.parseFloat(rawValue);
+    if (!Number.isFinite(nextValue)) {
+      return;
+    }
+
+    if (axis === "x") {
+      onChangePartTransform(selectedPart.id, {
+        rotation: { x: nextValue },
+      });
+    } else if (axis === "y") {
+      onChangePartTransform(selectedPart.id, {
+        rotation: { y: nextValue },
+      });
+    } else {
+      onChangePartTransform(selectedPart.id, {
+        rotation: { z: nextValue },
+      });
+    }
+  }
 
   return (
     <div className="parts-panel-root">
@@ -45,7 +105,87 @@ export function PartsPanel({
           })}
         </ul>
       )}
+      {selectedPart && (
+        <div className="part-transform-panel">
+          <h3 className="part-transform-title">Transform</h3>
+          <div className="part-transform-group">
+            <div className="part-transform-group-label">Position</div>
+            <div className="part-transform-row">
+              <label className="part-transform-field">
+                <span className="part-transform-axis-label">X</span>
+                <input
+                  type="number"
+                  className="part-transform-input"
+                  value={selectedPart.position.x}
+                  onChange={(event) =>
+                    handlePositionChange("x", event.currentTarget.value)
+                  }
+                />
+              </label>
+              <label className="part-transform-field">
+                <span className="part-transform-axis-label">Y</span>
+                <input
+                  type="number"
+                  className="part-transform-input"
+                  value={selectedPart.position.y}
+                  onChange={(event) =>
+                    handlePositionChange("y", event.currentTarget.value)
+                  }
+                />
+              </label>
+              <label className="part-transform-field">
+                <span className="part-transform-axis-label">Z</span>
+                <input
+                  type="number"
+                  className="part-transform-input"
+                  value={selectedPart.position.z}
+                  onChange={(event) =>
+                    handlePositionChange("z", event.currentTarget.value)
+                  }
+                />
+              </label>
+            </div>
+          </div>
+          <div className="part-transform-group">
+            <div className="part-transform-group-label">Rotation (deg)</div>
+            <div className="part-transform-row">
+              <label className="part-transform-field">
+                <span className="part-transform-axis-label">X</span>
+                <input
+                  type="number"
+                  className="part-transform-input"
+                  value={selectedPart.rotation.x}
+                  onChange={(event) =>
+                    handleRotationChange("x", event.currentTarget.value)
+                  }
+                />
+              </label>
+              <label className="part-transform-field">
+                <span className="part-transform-axis-label">Y</span>
+                <input
+                  type="number"
+                  className="part-transform-input"
+                  value={selectedPart.rotation.y}
+                  onChange={(event) =>
+                    handleRotationChange("y", event.currentTarget.value)
+                  }
+                />
+              </label>
+              <label className="part-transform-field">
+                <span className="part-transform-axis-label">Z</span>
+                <input
+                  type="number"
+                  className="part-transform-input"
+                  value={selectedPart.rotation.z}
+                  onChange={(event) =>
+                    handleRotationChange("z", event.currentTarget.value)
+                  }
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
