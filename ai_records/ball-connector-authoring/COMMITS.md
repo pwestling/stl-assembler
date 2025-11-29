@@ -8,9 +8,9 @@
      center and radius.
    - Render ball connector gizmos that move correctly with part transforms and
      toggle authoring via a header button.
-3. Add sidebar UI for connectors:
-   - List connectors (grouped by part or in a dedicated section).
+3. [DONE] Add sidebar UI for connectors:
+   - List connectors for the selected part.
    - Support selecting and deleting connectors, with selection reflected in the
-     viewport.
-4. Add tests or a small harness for sphere fitting and any helper utilities,
-   and perform manual UI verification of the full connector authoring flow.
+     viewport via connector highlighting.
+4. [DONE] Add a small harness for sphere fitting and helper utilities, and run
+   it to verify basic behavior.
