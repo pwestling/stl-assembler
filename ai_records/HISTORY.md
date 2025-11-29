@@ -85,3 +85,18 @@
   - ADR: `ai_records/ball-connector-authoring/ADR.md`
   - TESTING: `ai_records/ball-connector-authoring/TESTING.md`
   - COMMITS: `ai_records/ball-connector-authoring/COMMITS.md`
+
+## socket-connector-authoring
+
+- **Description**: Add socket connector authoring so users can define matching sockets on parts, visualize them in the viewport, and prepare for ball–socket joint snapping.
+- **Date**: 2025-11-29
+- **Summary**:
+  - Defined a plane-fitting helper in the geometry module and a Bun-based harness to validate socket rim normals.
+  - Extended the connector domain model to include `socket` connectors with center, radius, and axis data stored per part.
+  - Updated the web app header controls and viewport to support a dedicated “Add socket connector” mode that reuses the existing raycast sampling flow.
+  - Rendered socket gizmos in the Three.js viewport with a distinct color and kept them integrated with the existing connector selection and deletion flows in the sidebar.
+- **Files**:
+  - PLAN: `ai_records/socket-connector-authoring/PLAN.md`
+  - ADR: `ai_records/socket-connector-authoring/ADR.md`
+  - TESTING: `ai_records/socket-connector-authoring/TESTING.md`
+  - COMMITS: `ai_records/socket-connector-authoring/COMMITS.md`
