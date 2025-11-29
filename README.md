@@ -87,3 +87,20 @@ Additional scripts:
 
 - `bun run web:build` – build the web app for production.
 - `bun run web:preview` – preview the production build locally.
+
+## Convenience: `bin/local-dev.sh`
+
+For a quick, memorable way to start the main web application from the repo
+root, you can use the provided helper script:
+
+```sh
+./bin/local-dev.sh
+```
+
+This script:
+
+- Resolves the repository root based on its own location.
+- Checks that `bun` is available on your `PATH` (installed via `mise` as
+  described above).
+- Invokes the existing `web:dev` script (`bun run web:dev`) so you get the same
+  development server behavior without needing to remember the exact command.
