@@ -70,3 +70,18 @@
   - ADR: `ai_records/per-part-transforms-and-focus/ADR.md`
   - TESTING: `ai_records/per-part-transforms-and-focus/TESTING.md`
   - COMMITS: `ai_records/per-part-transforms-and-focus/COMMITS.md`
+
+## ball-connector-authoring
+
+- **Description**: Introduce ball connector authoring so users can define joints by clicking on geometry, visualize them in the viewport, and manage them from the sidebar.
+- **Date**: 2025-11-29
+- **Summary**:
+  - Added connector domain models (`ConnectorType`, `Connector`, and `ConnectorSphere`) and extended the `Part` model with optional connectors.
+  - Implemented a ball connector authoring mode in the Three.js viewport that raycasts clicks on the selected part, fits a sphere to sampled points, and creates connectors with gizmos that follow part transforms.
+  - Added a connectors section to the sidebar for the selected part, allowing users to see, select, and remove ball connectors, with selection reflected visually in the viewport.
+  - Introduced a small Bun-based harness to test the sphere-fitting utility with synthetic data.
+- **Files**:
+  - PLAN: `ai_records/ball-connector-authoring/PLAN.md`
+  - ADR: `ai_records/ball-connector-authoring/ADR.md`
+  - TESTING: `ai_records/ball-connector-authoring/TESTING.md`
+  - COMMITS: `ai_records/ball-connector-authoring/COMMITS.md`
