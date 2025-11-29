@@ -21,3 +21,23 @@
   - Future refactors may be needed if we decide that connectors should be
     stored or persisted independently of parts.
 
+## Decision 2 – Sphere Fitting Approach
+
+- **Context**
+  - Ball connectors require a center and radius fitted from a handful of user
+    clicks on the mesh surface. The fitter must be lightweight, deterministic,
+    and run entirely in the browser without external dependencies.
+- **Options Considered**
+  - Implement an exact sphere through four points and reject over-constrained
+    sets.
+  - Implement a small least-squares solver over an algebraic sphere model
+    using a custom 4×4 linear system solver.
+- **Decision**
+  - Use a least-squares algebraic fit: construct a normal equation system
+    (AᵀA x = Aᵀb) from the sampled points and solve it with a simple Gaussian
+    elimination routine specialized for 4×4 matrices.
+- **Consequences**
+  - The implementation stays small and dependency-free, suitable for the
+    current bundle.
+  - The fitter is robust to more than four samples and minor numeric noise, and
+    can be revisited later if we need stronger numeric guarantees.
