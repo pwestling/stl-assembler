@@ -13,6 +13,25 @@ export interface PartTransform {
   };
 }
 
+export type ConnectorType = "ball";
+
+export interface ConnectorSphere {
+  center: {
+    x: number;
+    y: number;
+    z: number;
+  };
+  radius: number;
+}
+
+export interface Connector {
+  id: string;
+  partId: string;
+  type: ConnectorType;
+  label: string;
+  sphere: ConnectorSphere;
+}
+
 export interface Part {
   id: string;
   name: string;
@@ -20,6 +39,7 @@ export interface Part {
   triangleCount: number;
   position: PartTransform["position"];
   rotation: PartTransform["rotation"];
+  connectors?: Connector[];
 }
 
 export interface PartTransformUpdate {
