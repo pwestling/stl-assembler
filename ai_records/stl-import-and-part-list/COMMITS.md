@@ -6,5 +6,5 @@
    harness for basic parsing behavior.
 3. [DONE] Wire STL import UI in the web app and use the loader to create parts
    and meshes in the viewport.
-4. Add a basic parts list sidebar panel and simple selection/highlighting
+4. [DONE] Add a basic parts list sidebar panel and simple selection/highlighting
    between the list and viewport.

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Viewport3D } from "./Viewport3D";
+import { PartsPanel } from "./PartsPanel";
 import type { Part } from "./parts";
 import { loadStlFromFile } from "./stlLoader";
 import "./styles.css";
@@ -70,8 +71,11 @@ export function App() {
       </header>
       <div className="app-body">
         <aside className="app-sidebar">
-          <h2>Parts</h2>
-          <p>Parts list and selection will appear here.</p>
+          <PartsPanel
+            parts={parts}
+            selectedPartId={selectedPartId}
+            onSelectPart={setSelectedPartId}
+          />
         </aside>
         <main className="app-main">
           <Viewport3D parts={parts} selectedPartId={selectedPartId} />
