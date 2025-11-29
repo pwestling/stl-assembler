@@ -1,24 +1,40 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { Part } from "./parts";
+import type {
+  ConnectorSphere,
+  Part,
+} from "./parts";
+import { fitSphereToPoints } from "./geometry/fitSphere";
 
 interface Viewport3DProps {
   parts: Part[];
   selectedPartId: string | null;
+  isAddingBallConnector: boolean;
+  onCreateBallConnector: (options: {
+    partId: string;
+    sphere: ConnectorSphere;
+  }) => void;
 }
 
 export interface Viewport3DHandle {
   frameSelectedPart: () => void;
 }
 
+const CONNECTOR_SPHERE_GEOMETRY = new THREE.SphereGeometry(1, 16, 12);
+
 export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
-  ({ parts, selectedPartId }, ref) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const frameIdRef = useRef<number | null>(null);
-  const partsGroupRef = useRef<THREE.Group | null>(null);
+  ({ parts, selectedPartId, isAddingBallConnector, onCreateBallConnector }, ref) => {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const frameIdRef = useRef<number | null>(null);
+    const partsGroupRef = useRef<THREE.Group | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
     const controlsRef = useRef<OrbitControls | null>(null);
+    const raycasterRef = useRef(new THREE.Raycaster());
+    const samplesRef = useRef<{
+      partId: string;
+      points: THREE.Vector3[];
+    } | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -109,7 +125,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     };
   }, []);
 
-    useEffect(() => {
+  useEffect(() => {
     const partsGroup = partsGroupRef.current;
     if (!partsGroup) {
       return;
@@ -141,64 +157,207 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         rotationInRadians.z,
       );
       mesh.userData.partId = part.id;
+
+      if (part.connectors) {
+        for (const connector of part.connectors) {
+          if (connector.type !== "ball") {
+            continue;
+          }
+
+          const connectorMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffcc00,
+            metalness: 0.0,
+            roughness: 0.3,
+            transparent: true,
+            opacity: 0.9,
+          });
+
+          const connectorMesh = new THREE.Mesh(
+            CONNECTOR_SPHERE_GEOMETRY,
+            connectorMaterial,
+          );
+          connectorMesh.scale.set(
+            connector.sphere.radius,
+            connector.sphere.radius,
+            connector.sphere.radius,
+          );
+          connectorMesh.position.set(
+            connector.sphere.center.x,
+            connector.sphere.center.y,
+            connector.sphere.center.z,
+          );
+
+          connectorMesh.userData.partId = part.id;
+          connectorMesh.userData.connectorId = connector.id;
+
+          mesh.add(connectorMesh);
+        }
+      }
+
       partsGroup.add(mesh);
     }
 
-      updateSelectionHighlight(partsGroup, selectedPartId);
-    }, [parts, selectedPartId]);
+    updateSelectionHighlight(partsGroup, selectedPartId);
+  }, [parts, selectedPartId]);
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        frameSelectedPart: () => {
-          const partsGroup = partsGroupRef.current;
-          const camera = cameraRef.current;
-          const controls = controlsRef.current;
-          if (!partsGroup || !camera || !controls) {
-            return;
+  useImperativeHandle(
+    ref,
+    () => ({
+      frameSelectedPart: () => {
+        const partsGroup = partsGroupRef.current;
+        const camera = cameraRef.current;
+        const controls = controlsRef.current;
+        if (!partsGroup || !camera || !controls) {
+          return;
+        }
+
+        let targetMesh: THREE.Mesh | null = null;
+        partsGroup.traverse((object) => {
+          if (
+            object instanceof THREE.Mesh &&
+            object.userData.partId === selectedPartId
+          ) {
+            targetMesh = object;
           }
+        });
 
-          let targetMesh: THREE.Mesh | null = null;
-          partsGroup.traverse((object) => {
-            if (
-              object instanceof THREE.Mesh &&
-              object.userData.partId === selectedPartId
-            ) {
-              targetMesh = object;
-            }
-          });
+        if (!targetMesh) {
+          return;
+        }
 
-          if (!targetMesh) {
-            return;
-          }
+        const box = new THREE.Box3().setFromObject(targetMesh);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxSize = Math.max(size.x, size.y, size.z);
+        const distance =
+          maxSize === 0
+            ? 2
+            : (maxSize * 2.5) /
+              Math.tan((camera.fov * Math.PI) / 360);
 
-          const box = new THREE.Box3().setFromObject(targetMesh);
-          const size = box.getSize(new THREE.Vector3());
-          const center = box.getCenter(new THREE.Vector3());
-          const maxSize = Math.max(size.x, size.y, size.z);
-          const distance =
-            maxSize === 0
-              ? 2
-              : (maxSize * 2.5) /
-                Math.tan((camera.fov * Math.PI) / 360);
+        const direction = new THREE.Vector3()
+          .subVectors(camera.position, controls.target)
+          .normalize();
+        const newPosition = center
+          .clone()
+          .add(direction.multiplyScalar(distance));
 
-          const direction = new THREE.Vector3()
-            .subVectors(camera.position, controls.target)
-            .normalize();
-          const newPosition = center
-            .clone()
-            .add(direction.multiplyScalar(distance));
+        controls.target.copy(center);
+        camera.position.copy(newPosition);
+        camera.updateProjectionMatrix();
+        controls.update();
+      },
+    }),
+    [selectedPartId],
+  );
 
-          controls.target.copy(center);
-          camera.position.copy(newPosition);
-          camera.updateProjectionMatrix();
-          controls.update();
-        },
-      }),
-      [selectedPartId],
+  function handlePointerDown(
+    event: React.PointerEvent<HTMLDivElement>,
+  ): void {
+    if (!isAddingBallConnector || !selectedPartId) {
+      return;
+    }
+
+    const container = containerRef.current;
+    const camera = cameraRef.current;
+    const partsGroup = partsGroupRef.current;
+
+    if (!container || !camera || !partsGroup) {
+      return;
+    }
+
+    const rect = container.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) {
+      return;
+    }
+
+    const pointer = new THREE.Vector2();
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    const raycaster = raycasterRef.current;
+    raycaster.setFromCamera(pointer, camera);
+
+    const intersects = raycaster.intersectObjects(
+      partsGroup.children,
+      true,
     );
 
-    return <div ref={containerRef} className="viewport-root" />;
+    let hit: THREE.Intersection | null = null;
+    for (const intersection of intersects) {
+      const object = intersection.object;
+      if (
+        object instanceof THREE.Mesh &&
+        object.userData.partId === selectedPartId
+      ) {
+        hit = intersection;
+        break;
+      }
+    }
+
+    if (!hit) {
+      return;
+    }
+
+    const hitObject = hit.object as THREE.Mesh;
+    const worldPoint = hit.point.clone();
+    const localPoint = hitObject.worldToLocal(worldPoint);
+
+    const existing = samplesRef.current;
+    if (!existing || existing.partId !== selectedPartId) {
+      samplesRef.current = {
+        partId: selectedPartId,
+        points: [localPoint],
+      };
+    } else {
+      existing.points.push(localPoint);
+    }
+
+    const current = samplesRef.current;
+    if (!current) {
+      return;
+    }
+
+    const MIN_SAMPLES = 4;
+    if (current.points.length < MIN_SAMPLES) {
+      return;
+    }
+
+    const fitResult = fitSphereToPoints(
+      current.points.map((point) => ({
+        x: point.x,
+        y: point.y,
+        z: point.z,
+      })),
+    );
+
+    if (!fitResult) {
+      samplesRef.current = null;
+      return;
+    }
+
+    onCreateBallConnector({
+      partId: selectedPartId,
+      sphere: {
+        center: {
+          x: fitResult.center.x,
+          y: fitResult.center.y,
+          z: fitResult.center.z,
+        },
+        radius: fitResult.radius,
+      },
+    });
+
+    samplesRef.current = null;
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="viewport-root"
+      onPointerDown={handlePointerDown}
+    />
+  );
   },
 );
 

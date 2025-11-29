@@ -1,13 +1,20 @@
 import { useCallback, useRef, useState } from "react";
 import { Viewport3D, type Viewport3DHandle } from "./Viewport3D";
 import { PartsPanel } from "./PartsPanel";
-import type { Part, PartTransformUpdate } from "./parts";
+import type {
+  Connector,
+  ConnectorSphere,
+  Part,
+  PartTransformUpdate,
+} from "./parts";
 import { loadStlFromFile } from "./stlLoader";
 import "./styles.css";
 
 export function App() {
   const [parts, setParts] = useState<Part[]>([]);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
+  const [isAddingBallConnector, setIsAddingBallConnector] =
+    useState(false);
   const viewportRef = useRef<Viewport3DHandle | null>(null);
 
   const handleFileInputChange = useCallback(
@@ -84,6 +91,41 @@ export function App() {
     }
   }, [selectedPartId]);
 
+  const handleToggleAddBallConnector = useCallback(() => {
+    if (!selectedPartId) {
+      return;
+    }
+    setIsAddingBallConnector((current) => !current);
+  }, [selectedPartId]);
+
+  const handleCreateBallConnector = useCallback(
+    (options: { partId: string; sphere: ConnectorSphere }) => {
+      setParts((current) =>
+        current.map((part) => {
+          if (part.id !== options.partId) {
+            return part;
+          }
+
+          const existingConnectors = part.connectors ?? [];
+          const newConnector: Connector = {
+            id: createConnectorId(),
+            partId: options.partId,
+            type: "ball",
+            label: `Ball ${existingConnectors.length + 1}`,
+            sphere: options.sphere,
+          };
+
+          return {
+            ...part,
+            connectors: [...existingConnectors, newConnector],
+          };
+        }),
+      );
+      setIsAddingBallConnector(false);
+    },
+    [],
+  );
+
   return (
     <div className="app-root">
       <header className="app-header">
@@ -111,6 +153,16 @@ export function App() {
           >
             Frame selected part
           </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleToggleAddBallConnector}
+            disabled={!selectedPartId}
+          >
+            {isAddingBallConnector
+              ? "Click points for ball…"
+              : "Add ball connector"}
+          </button>
         </div>
       </header>
       <div className="app-body">
@@ -127,6 +179,8 @@ export function App() {
             ref={viewportRef}
             parts={parts}
             selectedPartId={selectedPartId}
+            isAddingBallConnector={isAddingBallConnector}
+            onCreateBallConnector={handleCreateBallConnector}
           />
         </main>
       </div>
@@ -136,6 +190,12 @@ export function App() {
 
 function createPartId(): string {
   return `part-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+function createConnectorId(): string {
+  return `connector-${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 8)}`;
 }
