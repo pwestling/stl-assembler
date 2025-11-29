@@ -1,3 +1,5 @@
+import { Viewport3D } from "./Viewport3D";
+
 export function App() {
   return (
     <div className="app-root">
@@ -11,12 +13,9 @@ export function App() {
           <p>Future parts, connectors, and joints panels will appear here.</p>
         </aside>
         <main className="app-main">
-          <div className="viewport-placeholder">
-            Viewport will render here in the next commit.
-          </div>
+          <Viewport3D />
         </main>
       </div>
     </div>
   );
 }
-
