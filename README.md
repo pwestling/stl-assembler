@@ -59,3 +59,31 @@ bun run dev
 Both should print a simple message confirming that the toolchain and scaffold
 are wired up correctly.
 
+## Running the Web App
+
+This repository now includes a React + TypeScript web application under
+`apps/web` that will host the STL Joint Assembler UI.
+
+To install dependencies for the web app:
+
+```sh
+cd apps/web
+bun install
+```
+
+To start the development server:
+
+```sh
+bun run dev
+```
+
+From the repository root, you can also use the helper scripts:
+
+```sh
+bun run web:dev
+```
+
+Additional scripts:
+
+- `bun run web:build` – build the web app for production.
+- `bun run web:preview` – preview the production build locally.
