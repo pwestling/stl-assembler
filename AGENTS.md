@@ -116,10 +116,10 @@ Using `PROJECT.md`, `HISTORY.md`, and the codebase:
 
 ---
 
-## 3a. Create a new worktree
+## 3a. Create a new branch
 
 If not already on an appropriate branch:
-- use the git mcp to create a new branch and worktree for the effort. All worktrees should be placed at ../worktree/<effort-name>
+- use the git mcp to create a new branch for the effort
 
 ## 3b. Create Effort Directory
 
