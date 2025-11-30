@@ -119,7 +119,7 @@ Using `PROJECT.md`, `HISTORY.md`, and the codebase:
 ## 3a. Create a new branch
 
 If not already on an appropriate branch:
-- use the git mcp to create a new branch for the effort
+- use the git mcp (or the git cli if the mcp is not available) to create a new branch for the effort
 
 ## 3b. Create Effort Directory
 
@@ -300,7 +300,7 @@ For each planned commit in `COMMITS.md`, follow this loop:
    - If any new decisions were made or previous ones changed, add or update ADR entries.
 
 8. **Commit the changes**
-   - use the git MCP to commit all of the above changes. Note, you do not have access to git via cli, you must use the git mcp tool
+   - use the git MCP (or the git cli if the mcp is not available) to commit all of the above changes. Note, you do not have access to git via cli, you must use the git mcp tool
   
 
 Repeat this loop until all planned commits are DONE.
