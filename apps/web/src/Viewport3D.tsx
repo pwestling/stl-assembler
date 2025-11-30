@@ -1,4 +1,10 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type {
@@ -29,7 +35,22 @@ export interface Viewport3DHandle {
   frameSelectedPart: () => void;
 }
 
+const MIN_CONNECTOR_SAMPLES = 4;
+
 const CONNECTOR_SPHERE_GEOMETRY = new THREE.SphereGeometry(1, 16, 12);
+const SAMPLE_POINT_GEOMETRY = new THREE.SphereGeometry(0.03, 8, 6);
+
+const SAMPLE_POINT_MATERIAL_BALL = new THREE.MeshStandardMaterial({
+  color: 0x00ff99,
+  metalness: 0.0,
+  roughness: 0.3,
+});
+
+const SAMPLE_POINT_MATERIAL_SOCKET = new THREE.MeshStandardMaterial({
+  color: 0xff6699,
+  metalness: 0.0,
+  roughness: 0.3,
+});
 
 export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
   (
@@ -47,6 +68,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     const containerRef = useRef<HTMLDivElement | null>(null);
     const frameIdRef = useRef<number | null>(null);
     const partsGroupRef = useRef<THREE.Group | null>(null);
+    const sampleMarkersGroupRef = useRef<THREE.Group | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
     const controlsRef = useRef<OrbitControls | null>(null);
     const raycasterRef = useRef(new THREE.Raycaster());
@@ -55,15 +77,20 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       mode: "ball" | "socket";
       points: THREE.Vector3[];
     } | null>(null);
+    const [samplingStatus, setSamplingStatus] = useState<{
+      mode: "ball" | "socket";
+      selectedCount: number;
+      requiredCount: number;
+    } | null>(null);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) {
-      return;
-    }
+    useEffect(() => {
+      const container = containerRef.current;
+      if (!container) {
+        return;
+      }
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x111111);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x111111);
 
       const camera = new THREE.PerspectiveCamera(
       60,
@@ -76,80 +103,89 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    container.appendChild(renderer.domElement);
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      container.appendChild(renderer.domElement);
 
       const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.target.set(0, 0.5, 0);
+      controls.target.set(0, 0.5, 0);
       controlsRef.current = controls;
 
-    const grid = new THREE.GridHelper(10, 10);
-    scene.add(grid);
+      const grid = new THREE.GridHelper(10, 10);
+      scene.add(grid);
 
-    const axes = new THREE.AxesHelper(1.5);
-    scene.add(axes);
+      const axes = new THREE.AxesHelper(1.5);
+      scene.add(axes);
 
-    const partsGroup = new THREE.Group();
-    scene.add(partsGroup);
-    partsGroupRef.current = partsGroup;
+      const partsGroup = new THREE.Group();
+      scene.add(partsGroup);
+      partsGroupRef.current = partsGroup;
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-    directionalLight.position.set(4, 6, 2);
-    scene.add(directionalLight);
+      const sampleMarkersGroup = new THREE.Group();
+      scene.add(sampleMarkersGroup);
+      sampleMarkersGroupRef.current = sampleMarkersGroup;
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
-    scene.add(ambientLight);
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+      directionalLight.position.set(4, 6, 2);
+      scene.add(directionalLight);
 
-    const handleResize = () => {
-      if (!container) {
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+      scene.add(ambientLight);
+
+      const handleResize = () => {
+        if (!container) {
+          return;
+        }
+        const { clientWidth, clientHeight } = container;
+        camera.aspect = clientWidth / clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(clientWidth, clientHeight);
+      };
+
+      window.addEventListener("resize", handleResize);
+
+      const animate = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        frameIdRef.current = requestAnimationFrame(animate);
+      };
+
+      animate();
+
+      return () => {
+        if (frameIdRef.current !== null) {
+          cancelAnimationFrame(frameIdRef.current);
+        }
+        window.removeEventListener("resize", handleResize);
+        controls.dispose();
+        renderer.dispose();
+        if (container.contains(renderer.domElement)) {
+          container.removeChild(renderer.domElement);
+        }
+
+        if (partsGroupRef.current) {
+          partsGroupRef.current.traverse((object) => {
+            if (object instanceof THREE.Mesh) {
+              disposeMaterial(object.material);
+            }
+          });
+          partsGroupRef.current.clear();
+          partsGroupRef.current = null;
+        }
+
+        if (sampleMarkersGroupRef.current) {
+          sampleMarkersGroupRef.current.clear();
+          sampleMarkersGroupRef.current = null;
+        }
+      };
+    }, []);
+
+    useEffect(() => {
+      const partsGroup = partsGroupRef.current;
+      if (!partsGroup) {
         return;
       }
-      const { clientWidth, clientHeight } = container;
-      camera.aspect = clientWidth / clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(clientWidth, clientHeight);
-    };
-
-    window.addEventListener("resize", handleResize);
-
-    const animate = () => {
-      controls.update();
-      renderer.render(scene, camera);
-      frameIdRef.current = requestAnimationFrame(animate);
-    };
-
-    animate();
-
-    return () => {
-      if (frameIdRef.current !== null) {
-        cancelAnimationFrame(frameIdRef.current);
-      }
-      window.removeEventListener("resize", handleResize);
-      controls.dispose();
-      renderer.dispose();
-      if (container.contains(renderer.domElement)) {
-        container.removeChild(renderer.domElement);
-      }
-
-      if (partsGroupRef.current) {
-        partsGroupRef.current.traverse((object) => {
-          if (object instanceof THREE.Mesh) {
-            disposeMaterial(object.material);
-          }
-        });
-        partsGroupRef.current.clear();
-        partsGroupRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    const partsGroup = partsGroupRef.current;
-    if (!partsGroup) {
-      return;
-    }
 
     for (const child of [...partsGroup.children]) {
       partsGroup.remove(child);
@@ -243,10 +279,10 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       partsGroup.add(mesh);
     }
 
-    updateSelectionHighlight(partsGroup, selectedPartId, selectedConnectorId);
-  }, [parts, selectedPartId, selectedConnectorId]);
+      updateSelectionHighlight(partsGroup, selectedPartId, selectedConnectorId);
+    }, [parts, selectedPartId, selectedConnectorId]);
 
-  useImperativeHandle(
+    useImperativeHandle(
     ref,
     () => ({
       frameSelectedPart: () => {
@@ -297,7 +333,21 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     [selectedPartId],
   );
 
-  function handlePointerDown(
+    useEffect(() => {
+      if (!isAddingBallConnector && !isAddingSocketConnector) {
+        samplesRef.current = null;
+        clearSampleMarkers(sampleMarkersGroupRef);
+        setSamplingStatus(null);
+      }
+    }, [isAddingBallConnector, isAddingSocketConnector]);
+
+    useEffect(() => {
+      samplesRef.current = null;
+      clearSampleMarkers(sampleMarkersGroupRef);
+      setSamplingStatus(null);
+    }, [selectedPartId]);
+
+    function handlePointerDown(
     event: React.PointerEvent<HTMLDivElement>,
   ): void {
     if (
@@ -348,105 +398,182 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       return;
     }
 
-    const hitObject = hit.object as THREE.Mesh;
-    const worldPoint = hit.point.clone();
-    const localPoint = hitObject.worldToLocal(worldPoint);
+      const hitObject = hit.object as THREE.Mesh;
+      const worldPoint = hit.point.clone();
+      const localPoint = hitObject.worldToLocal(worldPoint);
 
-    const mode: "ball" | "socket" = isAddingBallConnector
+      const mode: "ball" | "socket" = isAddingBallConnector
       ? "ball"
       : "socket";
 
-    const existing = samplesRef.current;
-    if (!existing || existing.partId !== selectedPartId) {
-      samplesRef.current = {
-        partId: selectedPartId,
-        mode,
-        points: [localPoint],
-      };
-    } else {
-      if (existing.mode !== mode) {
+      const existing = samplesRef.current;
+      if (!existing || existing.partId !== selectedPartId) {
         samplesRef.current = {
           partId: selectedPartId,
           mode,
           points: [localPoint],
         };
+        clearSampleMarkers(sampleMarkersGroupRef);
+        addSampleMarker(sampleMarkersGroupRef, worldPoint, mode);
       } else {
-        existing.points.push(localPoint);
+        if (existing.mode !== mode) {
+          samplesRef.current = {
+            partId: selectedPartId,
+            mode,
+            points: [localPoint],
+          };
+          clearSampleMarkers(sampleMarkersGroupRef);
+          addSampleMarker(sampleMarkersGroupRef, worldPoint, mode);
+        } else {
+          existing.points.push(localPoint);
+          addSampleMarker(sampleMarkersGroupRef, worldPoint, mode);
+        }
       }
-    }
 
-    const current = samplesRef.current;
-    if (!current) {
-      return;
-    }
-
-    const MIN_SAMPLES = 4;
-    if (current.points.length < MIN_SAMPLES) {
-      return;
-    }
-
-    const samplePoints = current.points.map((point) => ({
-      x: point.x,
-      y: point.y,
-      z: point.z,
-    }));
-
-    const fitResult = fitSphereToPoints(samplePoints);
-
-    if (!fitResult) {
-      samplesRef.current = null;
-      return;
-    }
-
-    if (current.mode === "ball") {
-      onCreateBallConnector({
-        partId: selectedPartId,
-        sphere: {
-          center: {
-            x: fitResult.center.x,
-            y: fitResult.center.y,
-            z: fitResult.center.z,
-          },
-          radius: fitResult.radius,
-        },
-      });
-    } else {
-      const planeResult = fitPlaneNormalToPoints(samplePoints);
-      if (!planeResult) {
-        samplesRef.current = null;
+      const current = samplesRef.current;
+      if (!current) {
         return;
       }
 
-      onCreateSocketConnector({
-        partId: selectedPartId,
-        socket: {
-          center: {
-            x: fitResult.center.x,
-            y: fitResult.center.y,
-            z: fitResult.center.z,
-          },
-          radius: fitResult.radius,
-          axis: {
-            x: planeResult.normal.x,
-            y: planeResult.normal.y,
-            z: planeResult.normal.z,
-          },
-        },
+      setSamplingStatus({
+        mode: current.mode,
+        selectedCount: current.points.length,
+        requiredCount: MIN_CONNECTOR_SAMPLES,
       });
+
+      if (current.points.length < MIN_CONNECTOR_SAMPLES) {
+        return;
+      }
+
+      const samplePoints = current.points.map((point) => ({
+        x: point.x,
+        y: point.y,
+        z: point.z,
+      }));
+
+      const fitResult = fitSphereToPoints(samplePoints);
+
+      if (!fitResult) {
+        samplesRef.current = null;
+        clearSampleMarkers(sampleMarkersGroupRef);
+        setSamplingStatus(null);
+        return;
+      }
+
+      if (current.mode === "ball") {
+        onCreateBallConnector({
+          partId: selectedPartId,
+          sphere: {
+            center: {
+              x: fitResult.center.x,
+              y: fitResult.center.y,
+              z: fitResult.center.z,
+            },
+            radius: fitResult.radius,
+          },
+        });
+      } else {
+        const planeResult = fitPlaneNormalToPoints(samplePoints);
+        if (!planeResult) {
+          samplesRef.current = null;
+          clearSampleMarkers(sampleMarkersGroupRef);
+          setSamplingStatus(null);
+          return;
+        }
+
+        onCreateSocketConnector({
+          partId: selectedPartId,
+          socket: {
+            center: {
+              x: fitResult.center.x,
+              y: fitResult.center.y,
+              z: fitResult.center.z,
+            },
+            radius: fitResult.radius,
+            axis: {
+              x: planeResult.normal.x,
+              y: planeResult.normal.y,
+              z: planeResult.normal.z,
+            },
+          },
+        });
+      }
+
+      samplesRef.current = null;
+      clearSampleMarkers(sampleMarkersGroupRef);
+      setSamplingStatus(null);
     }
 
-    samplesRef.current = null;
-  }
+    const remainingPoints =
+      samplingStatus != null
+        ? Math.max(
+            0,
+            samplingStatus.requiredCount - samplingStatus.selectedCount,
+          )
+        : 0;
+    const isSampling = samplingStatus != null;
 
-  return (
-    <div
-      ref={containerRef}
-      className="viewport-root"
-      onPointerDown={handlePointerDown}
-    />
-  );
+    return (
+      <div
+        ref={containerRef}
+        className="viewport-root"
+        onPointerDown={handlePointerDown}
+      >
+        {isSampling && (
+          <div className="viewport-sampling-overlay">
+            <div>
+              <span className="viewport-sampling-overlay-label">
+                {samplingStatus.mode === "ball"
+                  ? "Ball connector"
+                  : "Socket connector"}
+              </span>
+              {": "}
+              {samplingStatus.selectedCount} / {samplingStatus.requiredCount}{" "}
+              points selected
+              {remainingPoints > 0
+                ? ` (${remainingPoints} more needed)`
+                : " – ready to fit"}
+            </div>
+            <div className="viewport-sampling-overlay-hint">
+              Click on the selected part to add points.
+            </div>
+          </div>
+        )}
+      </div>
+    );
   },
 );
+
+function clearSampleMarkers(groupRef: React.RefObject<THREE.Group | null>) {
+  const group = groupRef.current;
+  if (!group) {
+    return;
+  }
+
+  for (const child of [...group.children]) {
+    group.remove(child);
+  }
+}
+
+function addSampleMarker(
+  groupRef: React.RefObject<THREE.Group | null>,
+  worldPoint: THREE.Vector3,
+  mode: "ball" | "socket",
+) {
+  const group = groupRef.current;
+  if (!group) {
+    return;
+  }
+
+  const material =
+    mode === "ball"
+      ? SAMPLE_POINT_MATERIAL_BALL
+      : SAMPLE_POINT_MATERIAL_SOCKET;
+
+  const marker = new THREE.Mesh(SAMPLE_POINT_GEOMETRY, material);
+  marker.position.copy(worldPoint);
+  group.add(marker);
+}
 
 function updateSelectionHighlight(
   group: THREE.Group,
