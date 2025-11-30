@@ -305,3 +305,98 @@ body,
 .part-connectors-delete-button:hover {
   text-decoration: underline;
 }
+
+.joints-panel-root {
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #ddd;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.joints-panel-title {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.joints-panel-empty {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.joints-panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.joints-panel-section-label {
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.joints-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.joints-panel-select-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.joints-panel-select-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.75rem;
+}
+
+.joints-panel-select {
+  width: 100%;
+  padding: 0.2rem 0.3rem;
+  border-radius: 3px;
+  border: 1px solid #bbb;
+  font-size: 0.75rem;
+}
+
+.joints-panel-create-button {
+  white-space: nowrap;
+}
+
+.joints-panel-row-offset {
+  justify-content: space-between;
+}
+
+.joints-panel-offset-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.75rem;
+}
+
+.joints-panel-offset-input {
+  width: 5rem;
+  padding: 0.2rem 0.3rem;
+  border-radius: 3px;
+  border: 1px solid #bbb;
+  font-size: 0.75rem;
+}
+
+.joints-panel-remove-button {
+  border: none;
+  background: none;
+  font-size: 0.75rem;
+  color: #b00020;
+  cursor: pointer;
+  padding: 0.1rem 0.25rem;
+}
+
+.joints-panel-remove-button:hover {
+  text-decoration: underline;
+}

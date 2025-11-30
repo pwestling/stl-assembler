@@ -1,21 +1,140 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
 import { Viewport3D, type Viewport3DHandle } from "./Viewport3D";
 import { PartsPanel } from "./PartsPanel";
+import { JointsPanel } from "./JointsPanel";
 import type {
   Connector,
   ConnectorSphere,
   ConnectorSocket,
   Part,
   PartTransformUpdate,
+  Joint,
 } from "./parts";
 import { loadStlFromFile } from "./stlLoader";
 import "./styles.css";
+
+function degreesToRadians(degrees: number): number {
+  return (degrees * Math.PI) / 180;
+}
+
+function applyJointToParts(parts: Part[], joint: Joint): Part[] {
+  const nextParts = [...parts];
+
+  let ballConnector: Connector | null = null;
+  let socketConnector: Connector | null = null;
+  let ballPart: Part | null = null;
+  let socketPart: Part | null = null;
+
+  for (const part of parts) {
+    if (!part.connectors || part.connectors.length === 0) {
+      continue;
+    }
+    for (const connector of part.connectors) {
+      if (connector.id === joint.ballConnectorId && connector.type === "ball") {
+        ballConnector = connector;
+        ballPart = part;
+      } else if (
+        connector.id === joint.socketConnectorId &&
+        connector.type === "socket"
+      ) {
+        socketConnector = connector;
+        socketPart = part;
+      }
+    }
+  }
+
+  if (!ballConnector || !socketConnector || !ballPart || !socketPart) {
+    return parts;
+  }
+
+  const ballPosition = ballPart.position;
+  const ballRotation = ballPart.rotation;
+  const socketPosition = socketPart.position;
+  const socketRotation = socketPart.rotation;
+
+  const ballEuler = new THREE.Euler(
+    degreesToRadians(ballRotation.x),
+    degreesToRadians(ballRotation.y),
+    degreesToRadians(ballRotation.z),
+    "XYZ",
+  );
+
+  const socketEuler = new THREE.Euler(
+    degreesToRadians(socketRotation.x),
+    degreesToRadians(socketRotation.y),
+    degreesToRadians(socketRotation.z),
+    "XYZ",
+  );
+
+  const socketCenterLocal = new THREE.Vector3(
+    socketConnector.socket.center.x,
+    socketConnector.socket.center.y,
+    socketConnector.socket.center.z,
+  );
+  const socketAxisLocal = new THREE.Vector3(
+    socketConnector.socket.axis.x,
+    socketConnector.socket.axis.y,
+    socketConnector.socket.axis.z,
+  );
+
+  const socketPositionVec = new THREE.Vector3(
+    socketPosition.x,
+    socketPosition.y,
+    socketPosition.z,
+  );
+
+  const socketCenterWorld = socketCenterLocal
+    .clone()
+    .applyEuler(socketEuler)
+    .add(socketPositionVec);
+
+  const socketAxisWorld = socketAxisLocal
+    .clone()
+    .applyEuler(socketEuler)
+    .normalize();
+
+  if (!Number.isFinite(socketAxisWorld.x)) {
+    return parts;
+  }
+
+  const ballCenterLocal = new THREE.Vector3(
+    ballConnector.sphere.center.x,
+    ballConnector.sphere.center.y,
+    ballConnector.sphere.center.z,
+  );
+
+  const ballCenterRotated = ballCenterLocal
+    .clone()
+    .applyEuler(ballEuler);
+
+  const targetCenterWorld = socketCenterWorld
+    .clone()
+    .add(socketAxisWorld.clone().multiplyScalar(joint.offset));
+
+  const newBallPosition = targetCenterWorld.sub(ballCenterRotated);
+
+  return nextParts.map((part) => {
+    if (part.id !== ballPart?.id) {
+      return part;
+    }
+    return {
+      ...part,
+      position: {
+        x: newBallPosition.x,
+        y: newBallPosition.y,
+        z: newBallPosition.z,
+      },
+    };
+  });
+}
 
 export function App() {
   const [parts, setParts] = useState<Part[]>([]);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [selectedConnectorId, setSelectedConnectorId] =
     useState<string | null>(null);
+  const [joints, setJoints] = useState<Joint[]>([]);
   const [isAddingBallConnector, setIsAddingBallConnector] =
     useState(false);
   const [isAddingSocketConnector, setIsAddingSocketConnector] =
@@ -177,6 +296,63 @@ export function App() {
     [],
   );
 
+  const handleCreateJoint = useCallback(
+    (options: { ballConnectorId: string; socketConnectorId: string }) => {
+      setJoints((current) => {
+        const nextJoint: Joint = {
+          id: createJointId(),
+          ballConnectorId: options.ballConnectorId,
+          socketConnectorId: options.socketConnectorId,
+          offset: 0,
+          twistDeg: 0,
+        };
+        if (current.length === 0) {
+          return [nextJoint];
+        }
+        const [firstJoint] = current;
+        const updatedFirst: Joint = {
+          ...firstJoint,
+          ballConnectorId: options.ballConnectorId,
+          socketConnectorId: options.socketConnectorId,
+          offset: 0,
+          twistDeg: 0,
+        };
+        return [updatedFirst, ...current.slice(1)];
+      });
+    },
+    [],
+  );
+
+  const handleChangeJointOffset = useCallback(
+    (jointId: string, offset: number) => {
+      setJoints((current) =>
+        current.map((joint) =>
+          joint.id === jointId ? { ...joint, offset } : joint,
+        ),
+      );
+    },
+    [],
+  );
+
+  const handleDeleteJoint = useCallback((jointId: string) => {
+    setJoints((current) => current.filter((joint) => joint.id !== jointId));
+  }, []);
+
+  useEffect(() => {
+    if (joints.length === 0) {
+      return;
+    }
+
+    const [activeJoint] = joints;
+    if (!activeJoint) {
+      return;
+    }
+
+    setParts((currentParts) =>
+      applyJointToParts(currentParts, activeJoint),
+    );
+  }, [joints]);
+
   return (
     <div className="app-root">
       <header className="app-header">
@@ -252,6 +428,15 @@ export function App() {
               );
             }}
           />
+          <JointsPanel
+            parts={parts}
+            joints={joints}
+            selectedConnectorId={selectedConnectorId}
+            onSelectConnector={setSelectedConnectorId}
+            onCreateJoint={handleCreateJoint}
+            onChangeJointOffset={handleChangeJointOffset}
+            onDeleteJoint={handleDeleteJoint}
+          />
         </aside>
         <main className="app-main">
           <Viewport3D
@@ -278,6 +463,12 @@ function createPartId(): string {
 
 function createConnectorId(): string {
   return `connector-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+function createJointId(): string {
+  return `joint-${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 8)}`;
 }

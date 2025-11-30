@@ -56,6 +56,14 @@ export interface SocketConnector {
 
 export type Connector = BallConnector | SocketConnector;
 
+export interface Joint {
+  id: string;
+  ballConnectorId: string;
+  socketConnectorId: string;
+  offset: number;
+  twistDeg: number;
+}
+
 export interface Part {
   id: string;
   name: string;
