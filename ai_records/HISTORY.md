@@ -129,3 +129,17 @@
   - ADR: `ai_records/connector-point-selection-feedback/ADR.md`
   - TESTING: `ai_records/connector-point-selection-feedback/TESTING.md`
   - COMMITS: `ai_records/connector-point-selection-feedback/COMMITS.md`
+
+## ball-connector-pivot-rotation
+
+- **Description**: Make part rotation pivot around ball connector centers instead of part origins for parts that have ball connectors.
+- **Date**: 2025-11-30
+- **Summary**:
+  - Updated the main app transform logic so that when a part has one or more ball connectors, rotation edits keep the chosen ball connector’s world-space center fixed by adjusting the part’s position.
+  - Chose the rotation pivot as the currently selected ball connector on the part when available, otherwise the first ball connector defined on that part; parts without ball connectors continue to rotate around their origins.
+  - Added a small TypeScript harness that validates the pivot math for single-ball, multi-ball (with selection), and no-ball scenarios.
+- **Files**:
+  - PLAN: `ai_records/ball-connector-pivot-rotation/PLAN.md`
+  - ADR: `ai_records/ball-connector-pivot-rotation/ADR.md`
+  - TESTING: `ai_records/ball-connector-pivot-rotation/TESTING.md`
+  - COMMITS: `ai_records/ball-connector-pivot-rotation/COMMITS.md`
