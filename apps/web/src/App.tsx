@@ -189,21 +189,112 @@ export function App() {
           if (part.id !== partId) {
             return part;
           }
+
+          const nextPosition = {
+            ...part.position,
+            ...(update.position ?? {}),
+          };
+
+          const nextRotation = {
+            ...part.rotation,
+            ...(update.rotation ?? {}),
+          };
+
+          // If there is no rotation update, fall back to simple transform application.
+          if (!update.rotation) {
+            return {
+              ...part,
+              position: nextPosition,
+              rotation: nextRotation,
+            };
+          }
+
+          // When a part has one or more ball connectors, rotate around a ball center:
+          // - Use the selected connector if it is a ball on this part.
+          // - Otherwise, use the first ball connector on this part.
+          const connectors = part.connectors;
+          if (!connectors || connectors.length === 0) {
+            return {
+              ...part,
+              position: nextPosition,
+              rotation: nextRotation,
+            };
+          }
+
+          const ballConnectors = connectors.filter(
+            (connector) => connector.type === "ball",
+          );
+
+          if (ballConnectors.length === 0) {
+            return {
+              ...part,
+              position: nextPosition,
+              rotation: nextRotation,
+            };
+          }
+
+          let pivotBall = ballConnectors[0];
+          if (selectedConnectorId) {
+            const selectedBall = ballConnectors.find(
+              (connector) => connector.id === selectedConnectorId,
+            );
+            if (selectedBall) {
+              pivotBall = selectedBall;
+            }
+          }
+
+          const pivotLocal = new THREE.Vector3(
+            pivotBall.sphere.center.x,
+            pivotBall.sphere.center.y,
+            pivotBall.sphere.center.z,
+          );
+
+          const prevEuler = new THREE.Euler(
+            degreesToRadians(part.rotation.x),
+            degreesToRadians(part.rotation.y),
+            degreesToRadians(part.rotation.z),
+            "XYZ",
+          );
+
+          const nextEuler = new THREE.Euler(
+            degreesToRadians(nextRotation.x),
+            degreesToRadians(nextRotation.y),
+            degreesToRadians(nextRotation.z),
+            "XYZ",
+          );
+
+          const prevPositionVec = new THREE.Vector3(
+            part.position.x,
+            part.position.y,
+            part.position.z,
+          );
+
+          const worldPivotBefore = pivotLocal
+            .clone()
+            .applyEuler(prevEuler)
+            .add(prevPositionVec);
+
+          const pivotRotatedAfter = pivotLocal
+            .clone()
+            .applyEuler(nextEuler);
+
+          const nextPositionVec = worldPivotBefore
+            .clone()
+            .sub(pivotRotatedAfter);
+
           return {
             ...part,
             position: {
-              ...part.position,
-              ...(update.position ?? {}),
+              x: nextPositionVec.x,
+              y: nextPositionVec.y,
+              z: nextPositionVec.z,
             },
-            rotation: {
-              ...part.rotation,
-              ...(update.rotation ?? {}),
-            },
+            rotation: nextRotation,
           };
         }),
       );
     },
-    [],
+    [selectedConnectorId],
   );
 
   const handleFrameSelectedPart = useCallback(() => {
