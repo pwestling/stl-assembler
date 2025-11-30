@@ -12,6 +12,11 @@ import type {
   Joint,
 } from "./parts";
 import { loadStlFromFile } from "./stlLoader";
+import {
+  loadProject as loadPersistedProject,
+  saveProject as saveProjectSnapshot,
+  type ProjectState,
+} from "./projectPersistence";
 import "./styles.css";
 
 function degreesToRadians(degrees: number): number {
@@ -140,6 +145,9 @@ export function App() {
   const [isAddingSocketConnector, setIsAddingSocketConnector] =
     useState(false);
   const viewportRef = useRef<Viewport3DHandle | null>(null);
+  const partStlBuffersRef = useRef<Map<string, ArrayBuffer>>(
+    new Map(),
+  );
 
   const handleFileInputChange = useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -154,8 +162,12 @@ export function App() {
       for (const file of files) {
         try {
           const loaded = await loadStlFromFile(file);
+          const partId = createPartId();
+          if (loaded.sourceBuffer) {
+            partStlBuffersRef.current.set(partId, loaded.sourceBuffer);
+          }
           loadedParts.push({
-            id: createPartId(),
+            id: partId,
             name: file.name,
             geometry: loaded.geometry,
             triangleCount: loaded.triangleCount,
@@ -428,6 +440,53 @@ export function App() {
   const handleDeleteJoint = useCallback((jointId: string) => {
     setJoints((current) => current.filter((joint) => joint.id !== jointId));
   }, []);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function hydrateFromPersistence() {
+      try {
+        const loaded = await loadPersistedProject();
+        if (!loaded || isCancelled) {
+          return;
+        }
+        partStlBuffersRef.current = loaded.partStlBuffers;
+        setParts(loaded.parts);
+        setJoints(loaded.joints);
+        setSelectedPartId(loaded.selectedPartId);
+        setSelectedConnectorId(loaded.selectedConnectorId);
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error("Failed to load persisted project", error);
+      }
+    }
+
+    void hydrateFromPersistence();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const state: ProjectState = {
+      parts,
+      joints,
+      selectedPartId,
+      selectedConnectorId,
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      void saveProjectSnapshot({
+        state,
+        partStlBuffers: partStlBuffersRef.current,
+      });
+    }, 500);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [parts, joints, selectedPartId, selectedConnectorId]);
 
   useEffect(() => {
     if (joints.length === 0) {
