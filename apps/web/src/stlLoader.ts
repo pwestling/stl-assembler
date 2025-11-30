@@ -3,11 +3,16 @@ import * as THREE from "three";
 export interface LoadedStl {
   geometry: THREE.BufferGeometry;
   triangleCount: number;
+  sourceBuffer?: ArrayBuffer;
 }
 
 export async function loadStlFromFile(file: File): Promise<LoadedStl> {
   const arrayBuffer = await file.arrayBuffer();
-  return parseStl(arrayBuffer);
+  const parsed = parseStl(arrayBuffer);
+  return {
+    ...parsed,
+    sourceBuffer: arrayBuffer,
+  };
 }
 
 export function parseStl(arrayBuffer: ArrayBuffer): LoadedStl {
@@ -109,4 +114,3 @@ function parseAsciiStl(buffer: ArrayBuffer): LoadedStl {
     triangleCount,
   };
 }
-
