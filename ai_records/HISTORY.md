@@ -115,3 +115,17 @@
   - ADR: `ai_records/ball-socket-joints/ADR.md`
   - TESTING: `ai_records/ball-socket-joints/TESTING.md`
   - COMMITS: `ai_records/ball-socket-joints/COMMITS.md`
+
+## connector-point-selection-feedback
+
+- **Description**: Improve connector authoring feedback by indicating required sample points and visualizing selected points while creating ball or socket connectors.
+- **Date**: 2025-11-30
+- **Summary**:
+  - Added an in-viewport sampling overlay that shows whether a ball or socket connector is being authored, how many sample points have been selected, how many are required, and a short hint about clicking on the part.
+  - Introduced small 3D sample point markers rendered at each clicked position during connector authoring, cleared automatically when sampling completes, modes change, or the selected part changes.
+  - Kept connector sampling logic localized to the `Viewport3D` component so the main app state does not need to track low-level sampling details.
+- **Files**:
+  - PLAN: `ai_records/connector-point-selection-feedback/PLAN.md`
+  - ADR: `ai_records/connector-point-selection-feedback/ADR.md`
+  - TESTING: `ai_records/connector-point-selection-feedback/TESTING.md`
+  - COMMITS: `ai_records/connector-point-selection-feedback/COMMITS.md`
