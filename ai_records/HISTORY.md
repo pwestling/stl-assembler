@@ -100,3 +100,18 @@
   - ADR: `ai_records/socket-connector-authoring/ADR.md`
   - TESTING: `ai_records/socket-connector-authoring/TESTING.md`
   - COMMITS: `ai_records/socket-connector-authoring/COMMITS.md`
+
+## ball-socket-joints
+
+- **Description**: Introduce a first-pass ball–socket joint model, snapping behavior, and a simple joints panel in the web app.
+- **Date**: 2025-11-30
+- **Summary**:
+  - Defined a `Joint` domain model for ball–socket joints and wired joint state into the main React app.
+  - Implemented a joint snapping helper that computes the ball part’s position from connector geometry and part transforms, aligning the ball center to the socket axis with a configurable offset.
+  - Added a `JointsPanel` sidebar component that lets users pick ball/socket connectors, snap the ball to the socket, adjust offset, and remove the active joint.
+  - Introduced a small Bun-based joint snap harness script to verify that the computed ball position matches the expected position along the socket axis.
+- **Files**:
+  - PLAN: `ai_records/ball-socket-joints/PLAN.md`
+  - ADR: `ai_records/ball-socket-joints/ADR.md`
+  - TESTING: `ai_records/ball-socket-joints/TESTING.md`
+  - COMMITS: `ai_records/ball-socket-joints/COMMITS.md`
