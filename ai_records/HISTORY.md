@@ -143,3 +143,18 @@
   - ADR: `ai_records/ball-connector-pivot-rotation/ADR.md`
   - TESTING: `ai_records/ball-connector-pivot-rotation/TESTING.md`
   - COMMITS: `ai_records/ball-connector-pivot-rotation/COMMITS.md`
+
+## local-storage-persistence
+
+- **Description**: Add a first-pass IndexedDB-backed persistence layer so the web app automatically saves and reloads the current project state.
+- **Date**: 2025-11-30
+- **Summary**:
+  - Added effort planning records under `ai_records/local-storage-persistence/`.
+  - Implemented a `projectPersistence` module that defines a versioned project snapshot format and uses IndexedDB to store a single “current project”, including STL binaries per part.
+  - Wired the React `App` component to hydrate initial state from the repository on startup and automatically persist parts, connectors, joints, and selection state with a debounced save.
+  - Introduced a Bun-based project persistence harness script and updated the web app README with a short description of local persistence behavior and limitations.
+- **Files**:
+  - PLAN: `ai_records/local-storage-persistence/PLAN.md`
+  - ADR: `ai_records/local-storage-persistence/ADR.md`
+  - TESTING: `ai_records/local-storage-persistence/TESTING.md`
+  - COMMITS: `ai_records/local-storage-persistence/COMMITS.md`
