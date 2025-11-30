@@ -8,6 +8,7 @@
 - Perform manual integration testing in the web app:
   - Author a ball connector on a part, snap it into a socket using the Joints panel, then adjust the part’s rotation and confirm that the ball remains seated while the rest of the part moves.
   - Rotate a part that has a ball connector but is not in a joint, and confirm that rotation behaves as expected around the ball center.
+  - When a part has multiple ball connectors, selecting a specific ball connector should cause rotation to pivot around that connector; when no connector is selected, rotation should pivot around the part’s first ball connector.
 
 ## Tooling
 
@@ -19,4 +20,3 @@
 - Run the existing test suite for the project (e.g., via `uv run` or the repo’s recommended commands) after implementing changes to ensure no regressions.
 
 Status: Draft – will be refined once the final design is approved.
-

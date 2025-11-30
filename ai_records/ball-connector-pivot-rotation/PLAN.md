@@ -12,9 +12,9 @@ We want parts that have a ball connector to rotate around the center of (a) ball
 - Rotation editing continues to be driven by the numeric X/Y/Z degree inputs in the Parts panel; no new gizmo UI is introduced in this effort.
 - Connectors remain authored and stored in the part’s local coordinate space, as today.
 - When a part has no ball connectors, its rotation continues to use the part origin as the pivot.
-- Initial assumption: if a part has multiple ball connectors, we will either:
-  - Use the currently selected ball connector (if any) as the pivot, or
-  - Fall back to the first ball connector on that part.
+- When a part has one or more ball connectors:
+  - Rotation should always pivot around a ball connector center, even if the part is not currently snapped into a joint.
+  - The pivot ball is chosen as the currently selected ball connector on that part (if any), otherwise the first ball connector on that part.
 - Joint snapping logic (`applyJointToParts`) continues to compute ball positions based on connector geometry and part transforms; this effort should not change joint data structures.
 
 ## Proposed Approach
@@ -32,14 +32,11 @@ We want parts that have a ball connector to rotate around the center of (a) ball
 - Keep the existing joint snapping flow intact so that:
   - Snapping a ball to a socket still positions the ball center correctly using `applyJointToParts`.
   - Subsequent rotations of the ball part use the chosen ball as pivot, so the jointed ball stays in place while the rest of the part moves.
+  - The pivot behavior is the same regardless of whether the ball is currently in an active joint.
 
 ## Risks / Open Questions
 
-- How should the pivot be chosen when a part has multiple ball connectors?
-  - Is “currently selected connector if it’s a ball, otherwise first ball on the part” acceptable, or should the pivot always be tied to the ball used in the active joint?
-- UX expectation when rotating parts that have a ball connector but are not currently in a joint:
-  - Is “rotate around the ball center even when the ball is floating” the desired behavior?
 - Performance: the extra vector math per rotation edit should be negligible, but we should still keep the helper tight and localized to `App.tsx`.
 
-Status: Draft – pending user feedback and approval (2025-11-30).
+Status: Approved by user on 2025-11-30.
 
