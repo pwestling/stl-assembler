@@ -1,13 +1,22 @@
 #!/usr/bin/env bun
 
 import { applyJointToParts } from "../jointCalculations";
-import type { Part, Joint, Connector } from "../../parts";
+import type {
+  Connector,
+  Joint,
+  Part,
+} from "../../parts";
 
 // Test utilities
-function createBallConnector(id: string, center: { x: number; y: number; z: number }): Connector {
+function createBallConnector(
+  id: string,
+  center: { x: number; y: number; z: number },
+): Connector {
   return {
     id,
+    partId: "test-part",
     type: "ball",
+    label: `Ball ${id}`,
     sphere: {
       center,
       radius: 5,
@@ -22,7 +31,9 @@ function createSocketConnector(
 ): Connector {
   return {
     id,
+    partId: "test-part",
     type: "socket",
+    label: `Socket ${id}`,
     socket: {
       center,
       radius: 5,
@@ -37,6 +48,11 @@ function createPart(
   rotation = { x: 0, y: 0, z: 0 },
   connectors: Connector[] = [],
 ): Part {
+  const normalizedConnectors = connectors.map((connector) => ({
+    ...connector,
+    partId: id,
+  }));
+
   return {
     id,
     name: `Part ${id}`,
@@ -44,7 +60,7 @@ function createPart(
     triangleCount: 100,
     position,
     rotation,
-    connectors,
+    connectors: normalizedConnectors,
   };
 }
 
@@ -80,9 +96,12 @@ console.log("Testing joint calculations...\n");
   );
 
   const joint: Joint = {
+    id: "joint-1",
+    type: "ball-socket",
     ballConnectorId: "ball-1",
     socketConnectorId: "socket-1",
     offset: 0,
+    twistDeg: 0,
   };
 
   const result = applyJointToParts([ballPart, socketPart], joint);
@@ -111,9 +130,12 @@ console.log("Testing joint calculations...\n");
   );
 
   const joint: Joint = {
+    id: "joint-2",
+    type: "ball-socket",
     ballConnectorId: "ball-1",
     socketConnectorId: "socket-1",
     offset: 10,
+    twistDeg: 0,
   };
 
   const result = applyJointToParts([ballPart, socketPart], joint);
@@ -142,9 +164,12 @@ console.log("Testing joint calculations...\n");
   );
 
   const joint: Joint = {
+    id: "joint-3",
+    type: "ball-socket",
     ballConnectorId: "ball-1",
     socketConnectorId: "socket-1",
     offset: 5,
+    twistDeg: 0,
   };
 
   const result = applyJointToParts([ballPart, socketPart], joint);
@@ -173,9 +198,12 @@ console.log("Testing joint calculations...\n");
   );
 
   const joint: Joint = {
+    id: "joint-4",
+    type: "ball-socket",
     ballConnectorId: "ball-1",
     socketConnectorId: "socket-1",
     offset: 0,
+    twistDeg: 0,
   };
 
   const result = applyJointToParts([ballPart, socketPart], joint);
@@ -204,9 +232,12 @@ console.log("Testing joint calculations...\n");
   );
 
   const joint: Joint = {
+    id: "joint-5",
+    type: "ball-socket",
     ballConnectorId: "ball-1",
     socketConnectorId: "socket-1",
     offset: 0,
+    twistDeg: 0,
   };
 
   const result = applyJointToParts([ballPart, socketPart], joint);
@@ -224,9 +255,12 @@ console.log("Testing joint calculations...\n");
   const socketPart = createPart("socket-part");
 
   const joint: Joint = {
+    id: "joint-6",
+    type: "ball-socket",
     ballConnectorId: "ball-1",
     socketConnectorId: "socket-1",
     offset: 0,
+    twistDeg: 0,
   };
 
   const result = applyJointToParts([ballPart, socketPart], joint);
@@ -253,9 +287,12 @@ console.log("Testing joint calculations...\n");
   );
 
   const joint: Joint = {
+    id: "joint-7",
+    type: "ball-socket",
     ballConnectorId: "ball-1",
     socketConnectorId: "ball-2", // Wrong type!
     offset: 0,
+    twistDeg: 0,
   };
 
   const result = applyJointToParts([ballPart1, ballPart2], joint);

@@ -177,3 +177,18 @@
   - ADR: `ai_records/extract-business-logic-from-app/ADR.md`
   - TESTING: `ai_records/extract-business-logic-from-app/TESTING.md`
   - COMMITS: `ai_records/extract-business-logic-from-app/COMMITS.md`
+
+## coincident-face-connectors
+
+- **Description**: Add coincident face connectors and face–face joints so users can mate arbitrary planar regions between parts with offset and in-plane slide controls.
+- **Date**: 2025-12-01
+- **Summary**:
+  - Extended the connector and joint domain models to include a `face` connector type (plane + boundary samples) and a discriminated `Joint` union (`ball-socket` and `face-face`), with backward-compatible project persistence that still loads older ball–socket-only projects.
+  - Introduced plane-fitting and face basis helpers backed by a small Jacobi eigenvalue solver, plus Bun-based harnesses for plane/basis verification, face joint solving, and persistence round-trips that include face connectors and joints.
+  - Updated the viewport to support an “Add face connector” mode that raycasts a single triangle on the selected part, fits a planar face connector from the triangle vertices, and visualizes the resulting face as a semi-transparent quad aligned to the detected plane.
+  - Extended the joints panel and joint application logic so users can create a face–face joint between two face connectors and adjust offset, slideX/slideY, and twist parameters, with the face–face solver aligning planes and applying the requested degrees of freedom.
+- **Files**:
+  - PLAN: `ai_records/coincident-face-connectors/PLAN.md`
+  - ADR: `ai_records/coincident-face-connectors/ADR.md`
+  - TESTING: `ai_records/coincident-face-connectors/TESTING.md`
+  - COMMITS: `ai_records/coincident-face-connectors/COMMITS.md`

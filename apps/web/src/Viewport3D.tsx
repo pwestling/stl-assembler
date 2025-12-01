@@ -10,10 +10,16 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type {
   ConnectorSphere,
   ConnectorSocket,
+  FaceConnectorBoundarySample,
+  FaceConnectorPlane,
   Part,
 } from "./parts";
 import { fitSphereToPoints } from "./geometry/fitSphere";
 import { fitPlaneNormalToPoints } from "./geometry/fitPlane";
+import {
+  computeFaceBasisFromNormal,
+  fitFacePlaneToPoints,
+} from "./geometry/fitFacePlane";
 
 interface Viewport3DProps {
   parts: Part[];
@@ -28,6 +34,12 @@ interface Viewport3DProps {
   onCreateSocketConnector: (options: {
     partId: string;
     socket: ConnectorSocket;
+  }) => void;
+  isAddingFaceConnector: boolean;
+  onCreateFaceConnector: (options: {
+    partId: string;
+    plane: FaceConnectorPlane;
+    boundarySamples: FaceConnectorBoundarySample[];
   }) => void;
 }
 
@@ -62,6 +74,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       onCreateBallConnector,
       isAddingSocketConnector,
       onCreateSocketConnector,
+      isAddingFaceConnector,
+      onCreateFaceConnector,
     },
     ref,
   ) => {
@@ -272,6 +286,114 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
             connectorMesh.userData.connectorId = connector.id;
 
             mesh.add(connectorMesh);
+          } else if (connector.type === "face") {
+            const basis = computeFaceBasisFromNormal(
+              connector.plane.normal,
+            );
+            if (!basis) {
+              continue;
+            }
+
+            const samples = connector.boundarySamples;
+            if (!samples || samples.length === 0) {
+              continue;
+            }
+
+            let minU = Number.POSITIVE_INFINITY;
+            let maxU = Number.NEGATIVE_INFINITY;
+            let minV = Number.POSITIVE_INFINITY;
+            let maxV = Number.NEGATIVE_INFINITY;
+
+            for (const sample of samples) {
+              const dx = sample.x - connector.plane.point.x;
+              const dy = sample.y - connector.plane.point.y;
+              const dz = sample.z - connector.plane.point.z;
+
+              const u =
+                dx * basis.tangent.x +
+                dy * basis.tangent.y +
+                dz * basis.tangent.z;
+              const v =
+                dx * basis.bitangent.x +
+                dy * basis.bitangent.y +
+                dz * basis.bitangent.z;
+
+              if (u < minU) minU = u;
+              if (u > maxU) maxU = u;
+              if (v < minV) minV = v;
+              if (v > maxV) maxV = v;
+            }
+
+            const width = Math.max(0.001, maxU - minU);
+            const height = Math.max(0.001, maxV - minV);
+
+            const centerU = (minU + maxU) * 0.5;
+            const centerV = (minV + maxV) * 0.5;
+
+            const centerLocal = new THREE.Vector3(
+              connector.plane.point.x +
+                basis.tangent.x * centerU +
+                basis.bitangent.x * centerV,
+              connector.plane.point.y +
+                basis.tangent.y * centerU +
+                basis.bitangent.y * centerV,
+              connector.plane.point.z +
+                basis.tangent.z * centerU +
+                basis.bitangent.z * centerV,
+            );
+
+            const planeGeometry = new THREE.PlaneGeometry(
+              width,
+              height,
+              1,
+              1,
+            );
+            const planeMaterial = new THREE.MeshStandardMaterial({
+              color: 0x33ddaa,
+              metalness: 0.0,
+              roughness: 0.4,
+              transparent: true,
+              opacity: 0.35,
+              side: THREE.DoubleSide,
+            });
+
+            const planeMesh = new THREE.Mesh(
+              planeGeometry,
+              planeMaterial,
+            );
+
+            const tangentVec = new THREE.Vector3(
+              basis.tangent.x,
+              basis.tangent.y,
+              basis.tangent.z,
+            );
+            const bitangentVec = new THREE.Vector3(
+              basis.bitangent.x,
+              basis.bitangent.y,
+              basis.bitangent.z,
+            );
+            const normalVec = new THREE.Vector3(
+              basis.normal.x,
+              basis.normal.y,
+              basis.normal.z,
+            );
+
+            const orientation = new THREE.Matrix4().makeBasis(
+              tangentVec,
+              bitangentVec,
+              normalVec,
+            );
+            planeMesh.position.copy(
+              centerLocal.clone().add(
+                normalVec.clone().multiplyScalar(0.001),
+              ),
+            );
+            planeMesh.setRotationFromMatrix(orientation);
+
+            planeMesh.userData.partId = part.id;
+            planeMesh.userData.connectorId = connector.id;
+
+            mesh.add(planeMesh);
           }
         }
       }
@@ -334,7 +456,10 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
   );
 
     useEffect(() => {
-      if (!isAddingBallConnector && !isAddingSocketConnector) {
+      if (
+        !isAddingBallConnector &&
+        !isAddingSocketConnector
+      ) {
         samplesRef.current = null;
         clearSampleMarkers(sampleMarkersGroupRef);
         setSamplingStatus(null);
@@ -351,7 +476,9 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     event: React.PointerEvent<HTMLDivElement>,
   ): void {
     if (
-      (!isAddingBallConnector && !isAddingSocketConnector) ||
+      (!isAddingBallConnector &&
+        !isAddingSocketConnector &&
+        !isAddingFaceConnector) ||
       !selectedPartId
     ) {
       return;
@@ -387,7 +514,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       const object = intersection.object;
       if (
         object instanceof THREE.Mesh &&
-        object.userData.partId === selectedPartId
+        object.userData.partId === selectedPartId &&
+        object.userData.connectorId == null
       ) {
         hit = intersection;
         break;
@@ -395,6 +523,76 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     }
 
     if (!hit) {
+      return;
+    }
+
+    if (isAddingFaceConnector) {
+      const hitObject = hit.object as THREE.Mesh;
+      const geometry = hitObject.geometry;
+
+      if (!(geometry instanceof THREE.BufferGeometry)) {
+        return;
+      }
+
+      const positionAttr = geometry.getAttribute("position");
+      const indexAttr = geometry.getIndex();
+      const faceIndex =
+        typeof hit.faceIndex === "number" ? hit.faceIndex : null;
+
+      if (!positionAttr || faceIndex == null) {
+        return;
+      }
+
+      const vertexIndices: number[] = [];
+      const base = faceIndex * 3;
+
+      for (let i = 0; i < 3; i += 1) {
+        if (indexAttr) {
+          vertexIndices.push(indexAttr.getX(base + i));
+        } else {
+          vertexIndices.push(base + i);
+        }
+      }
+
+      const localPoints: THREE.Vector3[] = [];
+      const boundarySamples: FaceConnectorBoundarySample[] = [];
+
+      for (const vertexIndex of vertexIndices) {
+        const x = positionAttr.getX(vertexIndex);
+        const y = positionAttr.getY(vertexIndex);
+        const z = positionAttr.getZ(vertexIndex);
+        localPoints.push(new THREE.Vector3(x, y, z));
+        boundarySamples.push({ x, y, z });
+      }
+
+      const samplePoints = boundarySamples.map((p) => ({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+      }));
+
+      const planeFit = fitFacePlaneToPoints(samplePoints);
+      if (!planeFit) {
+        return;
+      }
+
+      onCreateFaceConnector({
+        partId: selectedPartId,
+        plane: {
+          point: {
+            x: planeFit.point.x,
+            y: planeFit.point.y,
+            z: planeFit.point.z,
+          },
+          normal: {
+            x: planeFit.normal.x,
+            y: planeFit.normal.y,
+            z: planeFit.normal.z,
+          },
+        },
+        boundarySamples,
+      });
+
       return;
     }
 
@@ -536,6 +734,16 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
             </div>
             <div className="viewport-sampling-overlay-hint">
               Click on the selected part to add points.
+            </div>
+          </div>
+        )}
+        {!isSampling && isAddingFaceConnector && (
+          <div className="viewport-sampling-overlay">
+            <div>
+              <span className="viewport-sampling-overlay-label">
+                Face connector
+              </span>
+              {": Click on a planar region to define a face connector."}
             </div>
           </div>
         )}

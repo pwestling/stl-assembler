@@ -1,5 +1,10 @@
 import { parseStl } from "./stlLoader";
-import type { Joint, Part } from "./parts";
+import type {
+  BallSocketJoint,
+  FaceFaceJoint,
+  Joint,
+  Part,
+} from "./parts";
 
 const DB_NAME = "stl-joint-assembler";
 const DB_VERSION = 1;
@@ -24,13 +29,33 @@ interface SnapshotPart {
   stlBlobKey: string;
 }
 
-interface SnapshotJoint {
+interface SnapshotBallSocketJointV1 {
   id: string;
   ballConnectorId: string;
   socketConnectorId: string;
   offset: number;
   twistDeg: number;
 }
+
+interface SnapshotBallSocketJointV2 extends SnapshotBallSocketJointV1 {
+  type: "ball-socket";
+}
+
+interface SnapshotFaceFaceJointV2 {
+  id: string;
+  type: "face-face";
+  faceAConnectorId: string;
+  faceBConnectorId: string;
+  offset: number;
+  slideX: number;
+  slideY: number;
+  twistDeg: number;
+}
+
+type SnapshotJoint =
+  | SnapshotBallSocketJointV1
+  | SnapshotBallSocketJointV2
+  | SnapshotFaceFaceJointV2;
 
 interface ProjectSnapshot {
   version: 1;
@@ -85,13 +110,31 @@ export function serializeProject(
     });
   }
 
-  const joints: SnapshotJoint[] = state.joints.map((joint) => ({
-    id: joint.id,
-    ballConnectorId: joint.ballConnectorId,
-    socketConnectorId: joint.socketConnectorId,
-    offset: joint.offset,
-    twistDeg: joint.twistDeg,
-  }));
+  const joints: SnapshotJoint[] = state.joints.map((joint) => {
+    if (joint.type === "ball-socket") {
+      const ballJoint: SnapshotBallSocketJointV2 = {
+        id: joint.id,
+        type: "ball-socket",
+        ballConnectorId: joint.ballConnectorId,
+        socketConnectorId: joint.socketConnectorId,
+        offset: joint.offset,
+        twistDeg: joint.twistDeg,
+      };
+      return ballJoint;
+    }
+
+    const faceJoint: SnapshotFaceFaceJointV2 = {
+      id: joint.id,
+      type: "face-face",
+      faceAConnectorId: joint.faceAConnectorId,
+      faceBConnectorId: joint.faceBConnectorId,
+      offset: joint.offset,
+      slideX: joint.slideX,
+      slideY: joint.slideY,
+      twistDeg: joint.twistDeg,
+    };
+    return faceJoint;
+  });
 
   return {
     version: 1,
@@ -142,13 +185,45 @@ export function deserializeProject(
     partBuffers.set(partId, buffer);
   }
 
-  const joints: Joint[] = snapshot.joints.map((snapshotJoint) => ({
-    id: snapshotJoint.id,
-    ballConnectorId: snapshotJoint.ballConnectorId,
-    socketConnectorId: snapshotJoint.socketConnectorId,
-    offset: snapshotJoint.offset,
-    twistDeg: snapshotJoint.twistDeg,
-  }));
+  const joints: Joint[] = snapshot.joints.map((snapshotJoint) => {
+    if ("type" in snapshotJoint) {
+      if (snapshotJoint.type === "ball-socket") {
+        const ballJoint: BallSocketJoint = {
+          id: snapshotJoint.id,
+          type: "ball-socket",
+          ballConnectorId: snapshotJoint.ballConnectorId,
+          socketConnectorId: snapshotJoint.socketConnectorId,
+          offset: snapshotJoint.offset,
+          twistDeg: snapshotJoint.twistDeg,
+        };
+        return ballJoint;
+      }
+
+      const faceJoint: FaceFaceJoint = {
+        id: snapshotJoint.id,
+        type: "face-face",
+        faceAConnectorId: snapshotJoint.faceAConnectorId,
+        faceBConnectorId: snapshotJoint.faceBConnectorId,
+        offset: snapshotJoint.offset,
+        slideX: snapshotJoint.slideX,
+        slideY: snapshotJoint.slideY,
+        twistDeg: snapshotJoint.twistDeg,
+      };
+      return faceJoint;
+    }
+
+    // Backward-compatibility: joints saved before the `type` field existed
+    // are treated as ball–socket joints.
+    const legacyBallJoint: BallSocketJoint = {
+      id: snapshotJoint.id,
+      type: "ball-socket",
+      ballConnectorId: snapshotJoint.ballConnectorId,
+      socketConnectorId: snapshotJoint.socketConnectorId,
+      offset: snapshotJoint.offset,
+      twistDeg: snapshotJoint.twistDeg,
+    };
+    return legacyBallJoint;
+  });
 
   return {
     parts,
@@ -326,4 +401,3 @@ function transactionCompleted(
       );
   });
 }
-

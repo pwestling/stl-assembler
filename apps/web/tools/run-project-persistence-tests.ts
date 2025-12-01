@@ -1,5 +1,10 @@
 import { parseStl } from "../src/stlLoader";
-import type { ConnectorSphere, Joint, Part } from "../src/parts";
+import type {
+  BallSocketJoint,
+  ConnectorSphere,
+  Joint,
+  Part,
+} from "../src/parts";
 import {
   deserializeProject,
   serializeProject,
@@ -77,8 +82,9 @@ function run() {
     ],
   };
 
-  const joint: Joint = {
+  const joint: BallSocketJoint = {
     id: "joint-1",
+    type: "ball-socket",
     ballConnectorId: "connector-1",
     socketConnectorId: "socket-1",
     offset: 1.5,
@@ -186,4 +192,3 @@ function run() {
 }
 
 run();
-

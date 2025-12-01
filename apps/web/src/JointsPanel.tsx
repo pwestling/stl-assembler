@@ -9,7 +9,20 @@ interface JointsPanelProps {
     ballConnectorId: string;
     socketConnectorId: string;
   }) => void;
+  onCreateFaceJoint: (options: {
+    faceAConnectorId: string;
+    faceBConnectorId: string;
+  }) => void;
   onChangeJointOffset: (jointId: string, offset: number) => void;
+  onChangeFaceJointParams: (
+    jointId: string,
+    params: {
+      offset?: number;
+      slideX?: number;
+      slideY?: number;
+      twistDeg?: number;
+    },
+  ) => void;
   onDeleteJoint: (jointId: string) => void;
 }
 
@@ -19,11 +32,14 @@ export function JointsPanel({
   selectedConnectorId,
   onSelectConnector,
   onCreateJoint,
+  onCreateFaceJoint,
   onChangeJointOffset,
+  onChangeFaceJointParams,
   onDeleteJoint,
 }: JointsPanelProps) {
-  const ballConnectors = [];
-  const socketConnectors = [];
+  const ballConnectors: { id: string; label: string }[] = [];
+  const socketConnectors: { id: string; label: string }[] = [];
+  const faceConnectors: { id: string; label: string }[] = [];
 
   for (const part of parts) {
     if (!part.connectors) {
@@ -35,20 +51,27 @@ export function JointsPanel({
         ballConnectors.push({ id: connector.id, label });
       } else if (connector.type === "socket") {
         socketConnectors.push({ id: connector.id, label });
+      } else if (connector.type === "face") {
+        faceConnectors.push({ id: connector.id, label });
       }
     }
   }
 
-  let activeJoint: Joint | null = null;
-  if (joints.length > 0) {
-    [activeJoint] = joints;
-  }
+  const activeBallSocketJoint =
+    joints.find((joint) => joint.type === "ball-socket") ?? null;
+  const activeFaceJoint =
+    joints.find((joint) => joint.type === "face-face") ?? null;
 
-  function handleCreateJointClick() {
-    if (!activeJoint) {
-      if (ballConnectors.length === 0 || socketConnectors.length === 0) {
-        return;
-      }
+  const hasBallConnectors =
+    ballConnectors.length > 0 && socketConnectors.length > 0;
+  const hasFaceConnectors = faceConnectors.length > 1;
+
+  function handleCreateBallJointClick() {
+    if (!hasBallConnectors) {
+      return;
+    }
+
+    if (!activeBallSocketJoint) {
       const ballConnectorId = ballConnectors[0]?.id;
       const socketConnectorId = socketConnectors[0]?.id;
       if (!ballConnectorId || !socketConnectorId) {
@@ -59,130 +82,356 @@ export function JointsPanel({
     }
 
     onCreateJoint({
-      ballConnectorId: activeJoint.ballConnectorId,
-      socketConnectorId: activeJoint.socketConnectorId,
+      ballConnectorId: activeBallSocketJoint.ballConnectorId,
+      socketConnectorId: activeBallSocketJoint.socketConnectorId,
     });
   }
 
-  if (ballConnectors.length === 0 || socketConnectors.length === 0) {
-    return (
-      <div className="joints-panel-root">
-        <h3 className="joints-panel-title">Joints</h3>
-        <p className="joints-panel-empty">
-          Create at least one ball and one socket connector to enable joints.
-        </p>
-      </div>
-    );
+  function handleCreateFaceJointClick() {
+    if (!hasFaceConnectors) {
+      return;
+    }
+
+    let faceAConnectorId =
+      activeFaceJoint?.faceAConnectorId ?? faceConnectors[0]?.id ?? null;
+    let faceBConnectorId =
+      activeFaceJoint?.faceBConnectorId ??
+      faceConnectors[1]?.id ??
+      faceConnectors[0]?.id ??
+      null;
+
+    if (!faceAConnectorId || !faceBConnectorId) {
+      return;
+    }
+
+    if (faceAConnectorId === faceBConnectorId) {
+      const alternative = faceConnectors.find(
+        (entry) => entry.id !== faceAConnectorId,
+      );
+      if (!alternative) {
+        return;
+      }
+      faceBConnectorId = alternative.id;
+    }
+
+    onCreateFaceJoint({
+      faceAConnectorId,
+      faceBConnectorId,
+    });
   }
 
   return (
     <div className="joints-panel-root">
       <h3 className="joints-panel-title">Joints</h3>
+
+      {/* Ball–socket joints */}
       <div className="joints-panel-section">
-        <div className="joints-panel-section-label">Create joint</div>
-        <div className="joints-panel-row">
-          <div className="joints-panel-select-group">
-            <label className="joints-panel-select-label">
-              Ball
-              <select
-                className="joints-panel-select"
-                value={
-                  activeJoint?.ballConnectorId ?? ballConnectors[0]?.id ?? ""
-                }
-                onChange={(event) => {
-                  const nextId = event.currentTarget.value || null;
-                  if (nextId) {
-                    onCreateJoint({
-                      ballConnectorId: nextId,
-                      socketConnectorId:
-                        activeJoint?.socketConnectorId ??
-                        socketConnectors[0]?.id ??
-                        "",
-                    });
-                    onSelectConnector(nextId);
-                  }
-                }}
+        <div className="joints-panel-section-label">Ball–socket joint</div>
+        {!hasBallConnectors ? (
+          <p className="joints-panel-empty">
+            Create at least one ball and one socket connector to enable
+            ball–socket joints.
+          </p>
+        ) : (
+          <>
+            <div className="joints-panel-row">
+              <div className="joints-panel-select-group">
+                <label className="joints-panel-select-label">
+                  Ball
+                  <select
+                    className="joints-panel-select"
+                    value={
+                      activeBallSocketJoint?.ballConnectorId ??
+                      ballConnectors[0]?.id ??
+                      ""
+                    }
+                    onChange={(event) => {
+                      const nextId = event.currentTarget.value || null;
+                      if (nextId) {
+                        onCreateJoint({
+                          ballConnectorId: nextId,
+                          socketConnectorId:
+                            activeBallSocketJoint?.socketConnectorId ??
+                            socketConnectors[0]?.id ??
+                            "",
+                        });
+                        onSelectConnector(nextId);
+                      }
+                    }}
+                  >
+                    {ballConnectors.map((connector) => (
+                      <option key={connector.id} value={connector.id}>
+                        {connector.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="joints-panel-select-label">
+                  Socket
+                  <select
+                    className="joints-panel-select"
+                    value={
+                      activeBallSocketJoint?.socketConnectorId ??
+                      socketConnectors[0]?.id ??
+                      ""
+                    }
+                    onChange={(event) => {
+                      const nextId = event.currentTarget.value || null;
+                      if (nextId) {
+                        onCreateJoint({
+                          ballConnectorId:
+                            activeBallSocketJoint?.ballConnectorId ??
+                            ballConnectors[0]?.id ??
+                            "",
+                          socketConnectorId: nextId,
+                        });
+                        onSelectConnector(nextId);
+                      }
+                    }}
+                  >
+                    {socketConnectors.map((connector) => (
+                      <option key={connector.id} value={connector.id}>
+                        {connector.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <button
+                type="button"
+                className="secondary-button joints-panel-create-button"
+                onClick={handleCreateBallJointClick}
+                disabled={!hasBallConnectors}
               >
-                {ballConnectors.map((connector) => (
-                  <option key={connector.id} value={connector.id}>
-                    {connector.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="joints-panel-select-label">
-              Socket
-              <select
-                className="joints-panel-select"
-                value={
-                  activeJoint?.socketConnectorId ??
-                  socketConnectors[0]?.id ??
-                  ""
-                }
-                onChange={(event) => {
-                  const nextId = event.currentTarget.value || null;
-                  if (nextId) {
-                    onCreateJoint({
-                      ballConnectorId:
-                        activeJoint?.ballConnectorId ??
-                        ballConnectors[0]?.id ??
-                        "",
-                      socketConnectorId: nextId,
-                    });
-                    onSelectConnector(nextId);
-                  }
-                }}
-              >
-                {socketConnectors.map((connector) => (
-                  <option key={connector.id} value={connector.id}>
-                    {connector.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <button
-            type="button"
-            className="secondary-button joints-panel-create-button"
-            onClick={handleCreateJointClick}
-            disabled={ballConnectors.length === 0 || socketConnectors.length === 0}
-          >
-            Snap ball to socket
-          </button>
-        </div>
+                Snap ball to socket
+              </button>
+            </div>
+            {activeBallSocketJoint && (
+              <div className="joints-panel-row joints-panel-row-offset">
+                <label className="joints-panel-offset-label">
+                  Offset (mm)
+                  <input
+                    type="number"
+                    className="joints-panel-offset-input"
+                    value={activeBallSocketJoint.offset}
+                    onChange={(event) => {
+                      const nextValue = Number.parseFloat(
+                        event.currentTarget.value,
+                      );
+                      if (!Number.isFinite(nextValue)) {
+                        return;
+                      }
+                      onChangeJointOffset(
+                        activeBallSocketJoint.id,
+                        nextValue,
+                      );
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="joints-panel-remove-button"
+                  onClick={() => onDeleteJoint(activeBallSocketJoint.id)}
+                >
+                  Remove joint
+                </button>
+              </div>
+            )}
+          </>
+        )}
       </div>
-      {activeJoint && (
-        <div className="joints-panel-section">
-          <div className="joints-panel-section-label">Active joint</div>
-          <div className="joints-panel-row joints-panel-row-offset">
-            <label className="joints-panel-offset-label">
-              Offset (mm)
-              <input
-                type="number"
-                className="joints-panel-offset-input"
-                value={activeJoint.offset}
-                onChange={(event) => {
-                  const nextValue = Number.parseFloat(
-                    event.currentTarget.value,
-                  );
-                  if (!Number.isFinite(nextValue)) {
-                    return;
-                  }
-                  onChangeJointOffset(activeJoint.id, nextValue);
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              className="joints-panel-remove-button"
-              onClick={() => onDeleteJoint(activeJoint.id)}
-            >
-              Remove joint
-            </button>
-          </div>
-        </div>
-      )}
+
+      {/* Face–face joints */}
+      <div className="joints-panel-section">
+        <div className="joints-panel-section-label">Face–face joint</div>
+        {!hasFaceConnectors ? (
+          <p className="joints-panel-empty">
+            Create face connectors on two parts to enable face–face joints.
+          </p>
+        ) : (
+          <>
+            <div className="joints-panel-row">
+              <div className="joints-panel-select-group">
+                <label className="joints-panel-select-label">
+                  Face A
+                  <select
+                    className="joints-panel-select"
+                    value={
+                      activeFaceJoint?.faceAConnectorId ??
+                      faceConnectors[0]?.id ??
+                      ""
+                    }
+                    onChange={(event) => {
+                      const nextId = event.currentTarget.value || null;
+                      if (nextId && activeFaceJoint) {
+                        onCreateFaceJoint({
+                          faceAConnectorId: nextId,
+                          faceBConnectorId:
+                            activeFaceJoint.faceBConnectorId,
+                        });
+                        onSelectConnector(nextId);
+                      } else if (nextId && !activeFaceJoint) {
+                        const alternative =
+                          faceConnectors.find(
+                            (entry) => entry.id !== nextId,
+                          ) ?? faceConnectors[0];
+                        onCreateFaceJoint({
+                          faceAConnectorId: nextId,
+                          faceBConnectorId: alternative.id,
+                        });
+                        onSelectConnector(nextId);
+                      }
+                    }}
+                  >
+                    {faceConnectors.map((connector) => (
+                      <option key={connector.id} value={connector.id}>
+                        {connector.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="joints-panel-select-label">
+                  Face B
+                  <select
+                    className="joints-panel-select"
+                    value={
+                      activeFaceJoint?.faceBConnectorId ??
+                      faceConnectors[1]?.id ??
+                      faceConnectors[0]?.id ??
+                      ""
+                    }
+                    onChange={(event) => {
+                      const nextId = event.currentTarget.value || null;
+                      if (!nextId) {
+                        return;
+                      }
+                      if (activeFaceJoint) {
+                        onCreateFaceJoint({
+                          faceAConnectorId:
+                            activeFaceJoint.faceAConnectorId,
+                          faceBConnectorId: nextId,
+                        });
+                        onSelectConnector(nextId);
+                      } else {
+                        const alternative =
+                          faceConnectors.find(
+                            (entry) => entry.id !== nextId,
+                          ) ?? faceConnectors[0];
+                        onCreateFaceJoint({
+                          faceAConnectorId: alternative.id,
+                          faceBConnectorId: nextId,
+                        });
+                        onSelectConnector(nextId);
+                      }
+                    }}
+                  >
+                    {faceConnectors.map((connector) => (
+                      <option key={connector.id} value={connector.id}>
+                        {connector.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <button
+                type="button"
+                className="secondary-button joints-panel-create-button"
+                onClick={handleCreateFaceJointClick}
+                disabled={!hasFaceConnectors}
+              >
+                Snap face to face
+              </button>
+            </div>
+            {activeFaceJoint && (
+              <div className="joints-panel-row joints-panel-row-offset">
+                <label className="joints-panel-offset-label">
+                  Offset (mm)
+                  <input
+                    type="number"
+                    className="joints-panel-offset-input"
+                    value={activeFaceJoint.offset}
+                    onChange={(event) => {
+                      const nextValue = Number.parseFloat(
+                        event.currentTarget.value,
+                      );
+                      if (!Number.isFinite(nextValue)) {
+                        return;
+                      }
+                      onChangeFaceJointParams(activeFaceJoint.id, {
+                        offset: nextValue,
+                      });
+                    }}
+                  />
+                </label>
+                <label className="joints-panel-offset-label">
+                  Slide X (mm)
+                  <input
+                    type="number"
+                    className="joints-panel-offset-input"
+                    value={activeFaceJoint.slideX}
+                    onChange={(event) => {
+                      const nextValue = Number.parseFloat(
+                        event.currentTarget.value,
+                      );
+                      if (!Number.isFinite(nextValue)) {
+                        return;
+                      }
+                      onChangeFaceJointParams(activeFaceJoint.id, {
+                        slideX: nextValue,
+                      });
+                    }}
+                  />
+                </label>
+                <label className="joints-panel-offset-label">
+                  Slide Y (mm)
+                  <input
+                    type="number"
+                    className="joints-panel-offset-input"
+                    value={activeFaceJoint.slideY}
+                    onChange={(event) => {
+                      const nextValue = Number.parseFloat(
+                        event.currentTarget.value,
+                      );
+                      if (!Number.isFinite(nextValue)) {
+                        return;
+                      }
+                      onChangeFaceJointParams(activeFaceJoint.id, {
+                        slideY: nextValue,
+                      });
+                    }}
+                  />
+                </label>
+                <label className="joints-panel-offset-label">
+                  Twist (deg)
+                  <input
+                    type="number"
+                    className="joints-panel-offset-input"
+                    value={activeFaceJoint.twistDeg}
+                    onChange={(event) => {
+                      const nextValue = Number.parseFloat(
+                        event.currentTarget.value,
+                      );
+                      if (!Number.isFinite(nextValue)) {
+                        return;
+                      }
+                      onChangeFaceJointParams(activeFaceJoint.id, {
+                        twistDeg: nextValue,
+                      });
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="joints-panel-remove-button"
+                  onClick={() => onDeleteJoint(activeFaceJoint.id)}
+                >
+                  Remove face joint
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
-

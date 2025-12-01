@@ -30,6 +30,8 @@ export function App() {
     useState(false);
   const [isAddingSocketConnector, setIsAddingSocketConnector] =
     useState(false);
+  const [isAddingFaceConnector, setIsAddingFaceConnector] =
+    useState(false);
   const viewportRef = useRef<Viewport3DHandle | null>(null);
   const partStlBuffersRef = useRef<Map<string, ArrayBuffer>>(
     new Map(),
@@ -98,6 +100,7 @@ export function App() {
     }
     setIsAddingBallConnector((current) => !current);
     setIsAddingSocketConnector(false);
+    setIsAddingFaceConnector(false);
   }, [selectedPartId]);
 
   const handleToggleAddSocketConnector = useCallback(() => {
@@ -106,6 +109,16 @@ export function App() {
     }
     setIsAddingSocketConnector((current) => !current);
     setIsAddingBallConnector(false);
+    setIsAddingFaceConnector(false);
+  }, [selectedPartId]);
+
+  const handleToggleAddFaceConnector = useCallback(() => {
+    if (!selectedPartId) {
+      return;
+    }
+    setIsAddingFaceConnector((current) => !current);
+    setIsAddingBallConnector(false);
+    setIsAddingSocketConnector(false);
   }, [selectedPartId]);
 
   const handleCreateBallConnector = useCallback(
@@ -168,11 +181,52 @@ export function App() {
     [],
   );
 
+  const handleCreateFaceConnector = useCallback(
+    (options: {
+      partId: string;
+      plane: {
+        point: { x: number; y: number; z: number };
+        normal: { x: number; y: number; z: number };
+      };
+      boundarySamples: { x: number; y: number; z: number }[];
+    }) => {
+      setParts((current) =>
+        current.map((part) => {
+          if (part.id !== options.partId) {
+            return part;
+          }
+
+          const existingConnectors = part.connectors ?? [];
+          const existingFaces = existingConnectors.filter(
+            (connector) => connector.type === "face",
+          );
+
+          const newConnector: Connector = {
+            id: createConnectorId(),
+            partId: options.partId,
+            type: "face",
+            label: `Face ${existingFaces.length + 1}`,
+            plane: options.plane,
+            boundarySamples: options.boundarySamples,
+          };
+
+          return {
+            ...part,
+            connectors: [...existingConnectors, newConnector],
+          };
+        }),
+      );
+      setIsAddingFaceConnector(false);
+    },
+    [],
+  );
+
   const handleCreateJoint = useCallback(
     (options: { ballConnectorId: string; socketConnectorId: string }) => {
       setJoints((current) => {
         const nextJoint: Joint = {
           id: createJointId(),
+          type: "ball-socket",
           ballConnectorId: options.ballConnectorId,
           socketConnectorId: options.socketConnectorId,
           offset: 0,
@@ -182,6 +236,9 @@ export function App() {
           return [nextJoint];
         }
         const [firstJoint] = current;
+        if (firstJoint.type !== "ball-socket") {
+          return [nextJoint, ...current.slice(1)];
+        }
         const updatedFirst: Joint = {
           ...firstJoint,
           ballConnectorId: options.ballConnectorId,
@@ -209,6 +266,65 @@ export function App() {
   const handleDeleteJoint = useCallback((jointId: string) => {
     setJoints((current) => current.filter((joint) => joint.id !== jointId));
   }, []);
+
+  const handleCreateFaceJoint = useCallback(
+    (options: { faceAConnectorId: string; faceBConnectorId: string }) => {
+      setJoints((current) => {
+        const nextJoint: Joint = {
+          id: createJointId(),
+          type: "face-face",
+          faceAConnectorId: options.faceAConnectorId,
+          faceBConnectorId: options.faceBConnectorId,
+          offset: 0,
+          slideX: 0,
+          slideY: 0,
+          twistDeg: 0,
+        };
+        if (current.length === 0) {
+          return [nextJoint];
+        }
+        const [firstJoint] = current;
+        if (firstJoint.type !== "face-face") {
+          return [nextJoint, ...current.slice(1)];
+        }
+        const updatedFirst: Joint = {
+          ...firstJoint,
+          faceAConnectorId: options.faceAConnectorId,
+          faceBConnectorId: options.faceBConnectorId,
+        };
+        return [updatedFirst, ...current.slice(1)];
+      });
+    },
+    [],
+  );
+
+  const handleChangeFaceJointParams = useCallback(
+    (
+      jointId: string,
+      params: {
+        offset?: number;
+        slideX?: number;
+        slideY?: number;
+        twistDeg?: number;
+      },
+    ) => {
+      setJoints((current) =>
+        current.map((joint) => {
+          if (joint.id !== jointId || joint.type !== "face-face") {
+            return joint;
+          }
+          return {
+            ...joint,
+            offset: params.offset ?? joint.offset,
+            slideX: params.slideX ?? joint.slideX,
+            slideY: params.slideY ?? joint.slideY,
+            twistDeg: params.twistDeg ?? joint.twistDeg,
+          };
+        }),
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     let isCancelled = false;
@@ -319,6 +435,16 @@ export function App() {
               ? "Click points for socket…"
               : "Add socket connector"}
           </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleToggleAddFaceConnector}
+            disabled={!selectedPartId}
+          >
+            {isAddingFaceConnector
+              ? "Click face for connector…"
+              : "Add face connector"}
+          </button>
         </div>
       </header>
       <div className="app-body">
@@ -353,7 +479,9 @@ export function App() {
             selectedConnectorId={selectedConnectorId}
             onSelectConnector={setSelectedConnectorId}
             onCreateJoint={handleCreateJoint}
+            onCreateFaceJoint={handleCreateFaceJoint}
             onChangeJointOffset={handleChangeJointOffset}
+            onChangeFaceJointParams={handleChangeFaceJointParams}
             onDeleteJoint={handleDeleteJoint}
           />
         </aside>
@@ -367,6 +495,8 @@ export function App() {
             onCreateBallConnector={handleCreateBallConnector}
             isAddingSocketConnector={isAddingSocketConnector}
             onCreateSocketConnector={handleCreateSocketConnector}
+            isAddingFaceConnector={isAddingFaceConnector}
+            onCreateFaceConnector={handleCreateFaceConnector}
           />
         </main>
       </div>

@@ -1,18 +1,21 @@
 import * as THREE from "three";
-import type { Joint, Part } from "../src/parts";
+import type { BallSocketJoint, Part } from "../src/parts";
 import { fitSphereToPoints, type Vec3 } from "../src/geometry/fitSphere";
 
 function degreesToRadians(degrees: number): number {
   return (degrees * Math.PI) / 180;
 }
 
-function applyJointToParts(parts: Part[], joint: Joint): Part[] {
+function applyJointToParts(
+  parts: Part[],
+  joint: BallSocketJoint,
+): Part[] {
   const nextParts = [...parts];
 
   let ballConnectorPart: Part | null = null;
   let socketConnectorPart: Part | null = null;
-  let ballConnectorId = joint.ballConnectorId;
-  let socketConnectorId = joint.socketConnectorId;
+  const ballConnectorId = joint.ballConnectorId;
+  const socketConnectorId = joint.socketConnectorId;
 
   let ballConnectorSphere: { center: Vec3; radius: number } | null = null;
   let socketCenter: Vec3 | null = null;
@@ -172,8 +175,9 @@ function createSyntheticPartsAndJoint() {
     },
   ];
 
-  const joint: Joint = {
+  const joint: BallSocketJoint = {
     id: "joint-1",
+    type: "ball-socket",
     ballConnectorId,
     socketConnectorId,
     offset: 2,
@@ -250,4 +254,3 @@ function run() {
 }
 
 run();
-

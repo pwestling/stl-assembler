@@ -13,7 +13,7 @@ export interface PartTransform {
   };
 }
 
-export type ConnectorType = "ball" | "socket";
+export type ConnectorType = "ball" | "socket" | "face";
 
 export interface ConnectorSphere {
   center: {
@@ -54,14 +54,90 @@ export interface SocketConnector {
   socket: ConnectorSocket;
 }
 
-export type Connector = BallConnector | SocketConnector;
+export interface FaceConnectorPlane {
+  /** Point on the plane, in part-local coordinates. */
+  point: {
+    x: number;
+    y: number;
+    z: number;
+  };
+  /** Plane normal, in part-local coordinates (unit vector). */
+  normal: {
+    x: number;
+    y: number;
+    z: number;
+  };
+}
 
-export interface Joint {
+export interface FaceConnectorBoundarySample {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface FaceConnector {
   id: string;
+  partId: string;
+  type: "face";
+  label: string;
+  /**
+   * Plane definition for the coincident face in part-local space.
+   */
+  plane: FaceConnectorPlane;
+  /**
+   * Representative boundary samples for visualization and gizmo sizing.
+   * Not necessarily a closed polygon; may be a sparse set of points.
+   */
+  boundarySamples: FaceConnectorBoundarySample[];
+}
+
+export type Connector = BallConnector | SocketConnector | FaceConnector;
+
+export interface BallSocketJoint {
+  id: string;
+  type: "ball-socket";
   ballConnectorId: string;
   socketConnectorId: string;
   offset: number;
   twistDeg: number;
+}
+
+export interface FaceFaceJoint {
+  id: string;
+  type: "face-face";
+  /**
+   * Connector IDs for the two coincident faces.
+   */
+  faceAConnectorId: string;
+  faceBConnectorId: string;
+  /**
+   * Offset along the face normal (gap or penetration).
+   * Positive values move the second face along its outward normal.
+   */
+  offset: number;
+  /**
+   * 2D slide parameters in the face-local basis.
+   */
+  slideX: number;
+  slideY: number;
+  /**
+   * Twist rotation around the face normal (degrees).
+   */
+  twistDeg: number;
+}
+
+export type Joint = BallSocketJoint | FaceFaceJoint;
+
+export function isBallSocketJoint(
+  joint: Joint,
+): joint is BallSocketJoint {
+  return joint.type === "ball-socket";
+}
+
+export function isFaceFaceJoint(
+  joint: Joint,
+): joint is FaceFaceJoint {
+  return joint.type === "face-face";
 }
 
 export interface Part {
