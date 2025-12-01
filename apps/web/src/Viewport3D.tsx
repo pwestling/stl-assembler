@@ -482,12 +482,6 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     }, [isAddingBallConnector, isAddingSocketConnector]);
 
     useEffect(() => {
-      if (!isAddingFaceConnector) {
-        clearFaceDebug(faceDebugGroupRef);
-      }
-    }, [isAddingFaceConnector]);
-
-    useEffect(() => {
       samplesRef.current = null;
       clearSampleMarkers(sampleMarkersGroupRef);
       clearFaceDebug(faceDebugGroupRef);
