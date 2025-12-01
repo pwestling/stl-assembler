@@ -35,7 +35,7 @@
 - **Summary**:
   - Introduced a minimal `Part` model and app-level state for managing parts and selection.
   - Implemented an STL loader utility that supports both binary and ASCII STL parsing, plus a small Bun-based test harness.
-  - Wired an “Import STL files…” control in the header to load one or more STL files and render them as meshes in the Three.js viewport.
+  - Wired an "Import STL files…" control in the header to load one or more STL files and render them as meshes in the Three.js viewport.
   - Added a dedicated Parts panel in the sidebar that lists imported parts, shows triangle counts, and lets the user select a part, with matching highlight feedback in the viewport.
 - **Files**:
   - PLAN: `ai_records/stl-import-and-part-list/PLAN.md`
@@ -49,7 +49,7 @@
 - **Date**: 2025-11-29
 - **Summary**:
   - Introduced `bin/local-dev.sh`, which resolves the repo root, checks for `bun` on the PATH, and runs `bun run web:dev`.
-  - Updated the root `README.md` with a “Convenience: bin/local-dev.sh” section documenting how and when to use the script.
+  - Updated the root `README.md` with a "Convenience: bin/local-dev.sh" section documenting how and when to use the script.
 - **Files**:
   - PLAN: `ai_records/add-local-dev-bin-script/PLAN.md`
   - ADR: `ai_records/add-local-dev-bin-script/ADR.md`
@@ -93,7 +93,7 @@
 - **Summary**:
   - Defined a plane-fitting helper in the geometry module and a Bun-based harness to validate socket rim normals.
   - Extended the connector domain model to include `socket` connectors with center, radius, and axis data stored per part.
-  - Updated the web app header controls and viewport to support a dedicated “Add socket connector” mode that reuses the existing raycast sampling flow.
+  - Updated the web app header controls and viewport to support a dedicated "Add socket connector" mode that reuses the existing raycast sampling flow.
   - Rendered socket gizmos in the Three.js viewport with a distinct color and kept them integrated with the existing connector selection and deletion flows in the sidebar.
 - **Files**:
   - PLAN: `ai_records/socket-connector-authoring/PLAN.md`
@@ -107,7 +107,7 @@
 - **Date**: 2025-11-30
 - **Summary**:
   - Defined a `Joint` domain model for ball–socket joints and wired joint state into the main React app.
-  - Implemented a joint snapping helper that computes the ball part’s position from connector geometry and part transforms, aligning the ball center to the socket axis with a configurable offset.
+  - Implemented a joint snapping helper that computes the ball part's position from connector geometry and part transforms, aligning the ball center to the socket axis with a configurable offset.
   - Added a `JointsPanel` sidebar component that lets users pick ball/socket connectors, snap the ball to the socket, adjust offset, and remove the active joint.
   - Introduced a small Bun-based joint snap harness script to verify that the computed ball position matches the expected position along the socket axis.
 - **Files**:
@@ -135,7 +135,7 @@
 - **Description**: Make part rotation pivot around ball connector centers instead of part origins for parts that have ball connectors.
 - **Date**: 2025-11-30
 - **Summary**:
-  - Updated the main app transform logic so that when a part has one or more ball connectors, rotation edits keep the chosen ball connector’s world-space center fixed by adjusting the part’s position.
+  - Updated the main app transform logic so that when a part has one or more ball connectors, rotation edits keep the chosen ball connector's world-space center fixed by adjusting the part's position.
   - Chose the rotation pivot as the currently selected ball connector on the part when available, otherwise the first ball connector defined on that part; parts without ball connectors continue to rotate around their origins.
   - Added a small TypeScript harness that validates the pivot math for single-ball, multi-ball (with selection), and no-ball scenarios.
 - **Files**:
@@ -150,7 +150,7 @@
 - **Date**: 2025-11-30
 - **Summary**:
   - Added effort planning records under `ai_records/local-storage-persistence/`.
-  - Implemented a `projectPersistence` module that defines a versioned project snapshot format and uses IndexedDB to store a single “current project”, including STL binaries per part.
+  - Implemented a `projectPersistence` module that defines a versioned project snapshot format and uses IndexedDB to store a single "current project", including STL binaries per part.
   - Wired the React `App` component to hydrate initial state from the repository on startup and automatically persist parts, connectors, joints, and selection state with a debounced save.
   - Introduced a Bun-based project persistence harness script and updated the web app README with a short description of local persistence behavior and limitations.
 - **Files**:
@@ -158,3 +158,22 @@
   - ADR: `ai_records/local-storage-persistence/ADR.md`
   - TESTING: `ai_records/local-storage-persistence/TESTING.md`
   - COMMITS: `ai_records/local-storage-persistence/COMMITS.md`
+
+## extract-business-logic-from-app
+
+- **Description**: Extract joint calculation and transform business logic from App.tsx into dedicated service modules to reduce code debt and increase maintainability.
+- **Date**: 2025-12-01
+- **Summary**:
+  - Created a `services/` directory with three focused modules: `jointCalculations.ts`, `transformUtilities.ts`, and `fileLoadingService.ts`.
+  - Extracted 237 lines of business logic from App.tsx, reducing it from 624 to 387 lines (38% reduction).
+  - Added comprehensive Bun-based unit tests for all extracted services with full coverage of edge cases.
+  - Maintained exact functionality while improving code organization, testability, and preparing for future WASM geometry engine integration.
+- **Risks/Follow-ups**:
+  - Consider migrating to a proper test framework (Jest/Vitest) for better CI integration
+  - Additional refactoring opportunities remain in Viewport3D.tsx (630 lines)
+  - Could benefit from state management library (Zustand/Redux) as mentioned in original spec
+- **Files**:
+  - PLAN: `ai_records/extract-business-logic-from-app/PLAN.md`
+  - ADR: `ai_records/extract-business-logic-from-app/ADR.md`
+  - TESTING: `ai_records/extract-business-logic-from-app/TESTING.md`
+  - COMMITS: `ai_records/extract-business-logic-from-app/COMMITS.md`
