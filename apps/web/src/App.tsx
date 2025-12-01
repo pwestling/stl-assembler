@@ -10,6 +10,7 @@ import type {
   PartTransformUpdate,
   Joint,
 } from "./parts";
+import { createBallSocketJoint } from "./parts";
 import {
   loadProject as loadPersistedProject,
   saveProject as saveProjectSnapshot,
@@ -171,24 +172,24 @@ export function App() {
   const handleCreateJoint = useCallback(
     (options: { ballConnectorId: string; socketConnectorId: string }) => {
       setJoints((current) => {
-        const nextJoint: Joint = {
+        const nextJoint: Joint = createBallSocketJoint({
           id: createJointId(),
           ballConnectorId: options.ballConnectorId,
           socketConnectorId: options.socketConnectorId,
           offset: 0,
           twistDeg: 0,
-        };
+        });
         if (current.length === 0) {
           return [nextJoint];
         }
         const [firstJoint] = current;
-        const updatedFirst: Joint = {
+        const updatedFirst: Joint = createBallSocketJoint({
           ...firstJoint,
           ballConnectorId: options.ballConnectorId,
           socketConnectorId: options.socketConnectorId,
           offset: 0,
           twistDeg: 0,
-        };
+        });
         return [updatedFirst, ...current.slice(1)];
       });
     },

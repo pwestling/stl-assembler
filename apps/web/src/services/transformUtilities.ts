@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { Part, PartTransformUpdate, Connector } from "../parts";
+import type { Part, PartTransformUpdate, Connector, BallConnector } from "../parts";
+import { isBallConnector } from "../parts";
 
 function degreesToRadians(degrees: number): number {
   return (degrees * Math.PI) / 180;
@@ -13,15 +14,13 @@ function degreesToRadians(degrees: number): number {
 function findPivotBallConnector(
   part: Part,
   selectedConnectorId: string | null,
-): Connector | null {
+): BallConnector | null {
   const connectors = part.connectors;
   if (!connectors || connectors.length === 0) {
     return null;
   }
 
-  const ballConnectors = connectors.filter(
-    (connector) => connector.type === "ball",
-  );
+  const ballConnectors = connectors.filter(isBallConnector);
 
   if (ballConnectors.length === 0) {
     return null;

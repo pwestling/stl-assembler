@@ -1,5 +1,6 @@
 import { parseStl } from "./stlLoader";
 import type { Joint, Part } from "./parts";
+import { isBallSocketJoint, createBallSocketJoint } from "./parts";
 
 const DB_NAME = "stl-joint-assembler";
 const DB_VERSION = 1;
@@ -24,13 +25,29 @@ interface SnapshotPart {
   stlBlobKey: string;
 }
 
-interface SnapshotJoint {
+interface SnapshotJointV1 {
   id: string;
   ballConnectorId: string;
   socketConnectorId: string;
   offset: number;
   twistDeg: number;
 }
+
+interface SnapshotJointV2 {
+  id: string;
+  type: "ball-socket" | "face-face";
+  ballConnectorId?: string;
+  socketConnectorId?: string;
+  faceAConnectorId?: string;
+  faceBConnectorId?: string;
+  offset?: number;
+  offsetNormal?: number;
+  slideX?: number;
+  slideY?: number;
+  twistDeg: number;
+}
+
+type SnapshotJoint = SnapshotJointV1 | SnapshotJointV2;
 
 interface ProjectSnapshot {
   version: 1;
@@ -85,13 +102,31 @@ export function serializeProject(
     });
   }
 
-  const joints: SnapshotJoint[] = state.joints.map((joint) => ({
-    id: joint.id,
-    ballConnectorId: joint.ballConnectorId,
-    socketConnectorId: joint.socketConnectorId,
-    offset: joint.offset,
-    twistDeg: joint.twistDeg,
-  }));
+  const joints: SnapshotJoint[] = state.joints.map((joint) => {
+    if (isBallSocketJoint(joint)) {
+      // Save as v2 format
+      return {
+        id: joint.id,
+        type: "ball-socket" as const,
+        ballConnectorId: joint.ballConnectorId,
+        socketConnectorId: joint.socketConnectorId,
+        offset: joint.offset,
+        twistDeg: joint.twistDeg,
+      };
+    } else {
+      // Face-face joint
+      return {
+        id: joint.id,
+        type: "face-face" as const,
+        faceAConnectorId: joint.faceAConnectorId,
+        faceBConnectorId: joint.faceBConnectorId,
+        offsetNormal: joint.offsetNormal,
+        slideX: joint.slideX,
+        slideY: joint.slideY,
+        twistDeg: joint.twistDeg,
+      };
+    }
+  });
 
   return {
     version: 1,
@@ -142,13 +177,41 @@ export function deserializeProject(
     partBuffers.set(partId, buffer);
   }
 
-  const joints: Joint[] = snapshot.joints.map((snapshotJoint) => ({
-    id: snapshotJoint.id,
-    ballConnectorId: snapshotJoint.ballConnectorId,
-    socketConnectorId: snapshotJoint.socketConnectorId,
-    offset: snapshotJoint.offset,
-    twistDeg: snapshotJoint.twistDeg,
-  }));
+  const joints: Joint[] = snapshot.joints.map((snapshotJoint) => {
+    // Handle v1 format (no type field)
+    if (!('type' in snapshotJoint)) {
+      return createBallSocketJoint({
+        id: snapshotJoint.id,
+        ballConnectorId: snapshotJoint.ballConnectorId,
+        socketConnectorId: snapshotJoint.socketConnectorId,
+        offset: snapshotJoint.offset,
+        twistDeg: snapshotJoint.twistDeg,
+      });
+    }
+    
+    // Handle v2 format
+    if (snapshotJoint.type === 'ball-socket') {
+      return createBallSocketJoint({
+        id: snapshotJoint.id,
+        ballConnectorId: snapshotJoint.ballConnectorId!,
+        socketConnectorId: snapshotJoint.socketConnectorId!,
+        offset: snapshotJoint.offset!,
+        twistDeg: snapshotJoint.twistDeg,
+      });
+    } else {
+      // Face-face joint
+      return {
+        id: snapshotJoint.id,
+        type: "face-face",
+        faceAConnectorId: snapshotJoint.faceAConnectorId!,
+        faceBConnectorId: snapshotJoint.faceBConnectorId!,
+        offsetNormal: snapshotJoint.offsetNormal!,
+        slideX: snapshotJoint.slideX!,
+        slideY: snapshotJoint.slideY!,
+        twistDeg: snapshotJoint.twistDeg,
+      };
+    }
+  });
 
   return {
     parts,

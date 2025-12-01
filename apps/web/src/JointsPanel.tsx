@@ -1,4 +1,5 @@
-import type { Joint, Part } from "./parts";
+import type { Joint, Part, BallConnector, SocketConnector } from "./parts";
+import { isBallSocketJoint } from "./parts";
 
 interface JointsPanelProps {
   parts: Part[];
@@ -22,8 +23,8 @@ export function JointsPanel({
   onChangeJointOffset,
   onDeleteJoint,
 }: JointsPanelProps) {
-  const ballConnectors = [];
-  const socketConnectors = [];
+  const ballConnectors: Array<{id: string, label: string}> = [];
+  const socketConnectors: Array<{id: string, label: string}> = [];
 
   for (const part of parts) {
     if (!part.connectors) {
@@ -58,10 +59,12 @@ export function JointsPanel({
       return;
     }
 
-    onCreateJoint({
-      ballConnectorId: activeJoint.ballConnectorId,
-      socketConnectorId: activeJoint.socketConnectorId,
-    });
+    if (isBallSocketJoint(activeJoint)) {
+      onCreateJoint({
+        ballConnectorId: activeJoint.ballConnectorId,
+        socketConnectorId: activeJoint.socketConnectorId,
+      });
+    }
   }
 
   if (ballConnectors.length === 0 || socketConnectors.length === 0) {
@@ -87,7 +90,7 @@ export function JointsPanel({
               <select
                 className="joints-panel-select"
                 value={
-                  activeJoint?.ballConnectorId ?? ballConnectors[0]?.id ?? ""
+                  (isBallSocketJoint(activeJoint) ? activeJoint.ballConnectorId : null) ?? ballConnectors[0]?.id ?? ""
                 }
                 onChange={(event) => {
                   const nextId = event.currentTarget.value || null;
@@ -95,7 +98,7 @@ export function JointsPanel({
                     onCreateJoint({
                       ballConnectorId: nextId,
                       socketConnectorId:
-                        activeJoint?.socketConnectorId ??
+                        (isBallSocketJoint(activeJoint) ? activeJoint.socketConnectorId : null) ??
                         socketConnectors[0]?.id ??
                         "",
                     });
@@ -115,7 +118,7 @@ export function JointsPanel({
               <select
                 className="joints-panel-select"
                 value={
-                  activeJoint?.socketConnectorId ??
+                  (isBallSocketJoint(activeJoint) ? activeJoint.socketConnectorId : null) ??
                   socketConnectors[0]?.id ??
                   ""
                 }
@@ -124,7 +127,7 @@ export function JointsPanel({
                   if (nextId) {
                     onCreateJoint({
                       ballConnectorId:
-                        activeJoint?.ballConnectorId ??
+                        (isBallSocketJoint(activeJoint) ? activeJoint.ballConnectorId : null) ??
                         ballConnectors[0]?.id ??
                         "",
                       socketConnectorId: nextId,
@@ -151,7 +154,7 @@ export function JointsPanel({
           </button>
         </div>
       </div>
-      {activeJoint && (
+      {activeJoint && isBallSocketJoint(activeJoint) && (
         <div className="joints-panel-section">
           <div className="joints-panel-section-label">Active joint</div>
           <div className="joints-panel-row joints-panel-row-offset">

@@ -1,14 +1,16 @@
 #!/usr/bin/env bun
 
 import { applyPartTransform, calculatePivotRotation } from "../transformUtilities";
-import type { Part, Connector } from "../../parts";
+import type { Part, Connector, BallConnector } from "../../parts";
 import * as THREE from "three";
 
 // Test utilities
-function createBallConnector(id: string, center: { x: number; y: number; z: number }): Connector {
+function createBallConnector(id: string, center: { x: number; y: number; z: number }): BallConnector {
   return {
     id,
+    partId: "test-part",
     type: "ball",
+    label: `Ball ${id}`,
     sphere: {
       center,
       radius: 5,

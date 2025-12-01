@@ -1,19 +1,34 @@
 import * as THREE from "three";
-import type { Part, Joint, Connector } from "../parts";
+import type { Part, Joint, Connector, BallSocketJoint } from "../parts";
+import { isBallSocketJoint } from "../parts";
 
 function degreesToRadians(degrees: number): number {
   return (degrees * Math.PI) / 180;
 }
 
 /**
- * Applies a joint transformation to move the ball part to align with the socket.
- * Returns a new array of parts with the ball part's position updated.
+ * Applies a joint transformation to align parts based on their connectors.
+ * Returns a new array of parts with the movable part's position updated.
  * 
  * @param parts Array of all parts in the scene
  * @param joint The joint defining which connectors to align
- * @returns Updated array of parts with ball part repositioned
+ * @returns Updated array of parts with movable part repositioned
  */
 export function applyJointToParts(parts: Part[], joint: Joint): Part[] {
+  // Currently only handle ball-socket joints
+  if (isBallSocketJoint(joint)) {
+    return applyBallSocketJoint(parts, joint);
+  }
+  
+  // Face-face joints will be implemented in a future commit
+  return parts;
+}
+
+/**
+ * Applies a ball-socket joint transformation to move the ball part to align with the socket.
+ * Returns a new array of parts with the ball part's position updated.
+ */
+function applyBallSocketJoint(parts: Part[], joint: BallSocketJoint): Part[] {
   const nextParts = [...parts];
 
   let ballConnector: Connector | null = null;
