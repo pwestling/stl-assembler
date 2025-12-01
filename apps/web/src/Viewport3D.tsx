@@ -653,15 +653,26 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       }
 
       // Build edge-based adjacency: triangles are neighbors if they share an edge.
+      // Use vertex positions (not indices) so we still find neighbors even when
+      // the STL loader has duplicated vertices along shared edges.
       const edgeToTriangles = new Map<string, number[]>();
       const registerEdge = (aIndex: number, bIndex: number, tri: number) => {
-        const a = Math.min(aIndex, bIndex);
-        const b = Math.max(aIndex, bIndex);
-        const key = `${a}_${b}`;
-        let list = edgeToTriangles.get(key);
+        const ax = positionAttr.getX(aIndex);
+        const ay = positionAttr.getY(aIndex);
+        const az = positionAttr.getZ(aIndex);
+        const bx = positionAttr.getX(bIndex);
+        const by = positionAttr.getY(bIndex);
+        const bz = positionAttr.getZ(bIndex);
+
+        const keyA = `${ax},${ay},${az}`;
+        const keyB = `${bx},${by},${bz}`;
+        const edgeKey =
+          keyA < keyB ? `${keyA}|${keyB}` : `${keyB}|${keyA}`;
+
+        let list = edgeToTriangles.get(edgeKey);
         if (!list) {
           list = [];
-          edgeToTriangles.set(key, list);
+          edgeToTriangles.set(edgeKey, list);
         }
         list.push(tri);
       };
