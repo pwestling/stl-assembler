@@ -385,6 +385,11 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
             
             // Add normal arrow
             const arrowLength = 30;
+            const normal = new THREE.Vector3(
+              connector.face.normal.x,
+              connector.face.normal.y,
+              connector.face.normal.z,
+            );
             const arrowHelper = new THREE.ArrowHelper(
               normal,
               new THREE.Vector3(
@@ -547,6 +552,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         }
         
         // Detect the face region from the clicked triangle
+        // faceIndex is the index of the vertex in the face (0, 1, or 2)
+        // We need the actual face/triangle index
         const triangleIndex = Math.floor(faceIndex / 3);
         const faceResult = detectFaceRegion(geometry, triangleIndex, 5);
         

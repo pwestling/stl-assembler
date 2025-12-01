@@ -90,7 +90,7 @@ export function JointsPanel({
               <select
                 className="joints-panel-select"
                 value={
-                  (isBallSocketJoint(activeJoint) ? activeJoint.ballConnectorId : null) ?? ballConnectors[0]?.id ?? ""
+                  (activeJoint && isBallSocketJoint(activeJoint) ? activeJoint.ballConnectorId : null) ?? ballConnectors[0]?.id ?? ""
                 }
                 onChange={(event) => {
                   const nextId = event.currentTarget.value || null;
@@ -98,7 +98,7 @@ export function JointsPanel({
                     onCreateJoint({
                       ballConnectorId: nextId,
                       socketConnectorId:
-                        (isBallSocketJoint(activeJoint) ? activeJoint.socketConnectorId : null) ??
+                        (activeJoint && isBallSocketJoint(activeJoint) ? activeJoint.socketConnectorId : null) ??
                         socketConnectors[0]?.id ??
                         "",
                     });
@@ -118,7 +118,7 @@ export function JointsPanel({
               <select
                 className="joints-panel-select"
                 value={
-                  (isBallSocketJoint(activeJoint) ? activeJoint.socketConnectorId : null) ??
+                  (activeJoint && isBallSocketJoint(activeJoint) ? activeJoint.socketConnectorId : null) ??
                   socketConnectors[0]?.id ??
                   ""
                 }
@@ -127,7 +127,7 @@ export function JointsPanel({
                   if (nextId) {
                     onCreateJoint({
                       ballConnectorId:
-                        (isBallSocketJoint(activeJoint) ? activeJoint.ballConnectorId : null) ??
+                        (activeJoint && isBallSocketJoint(activeJoint) ? activeJoint.ballConnectorId : null) ??
                         ballConnectors[0]?.id ??
                         "",
                       socketConnectorId: nextId,

@@ -20,13 +20,13 @@
    - Show visual feedback during face detection
    - Wire up face connector creation to app state
 
-4. [ ] Implement face connector visualization with boundary rendering
+4. [x] Implement face connector visualization with boundary rendering
    - Create face boundary gizmo component
    - Show detected region with outline and semi-transparent fill
    - Display normal vector arrow
    - Update gizmos on part transforms
 
-5. [ ] Add face-face joint calculations with full parameter support
+5. [x] Add face-face joint calculations with full parameter support
    - Implement face alignment transform computation
    - Add offset (gap) support along normal
    - Add 2D slide support on plane
