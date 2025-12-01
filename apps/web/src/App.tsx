@@ -214,27 +214,13 @@ export function App() {
   );
 
   const handleCreateJoint = useCallback(
-    (options: { ballConnectorId: string; socketConnectorId: string }) => {
+    (joint: Joint) => {
       setJoints((current) => {
-        const nextJoint: Joint = createBallSocketJoint({
-          id: createJointId(),
-          ballConnectorId: options.ballConnectorId,
-          socketConnectorId: options.socketConnectorId,
-          offset: 0,
-          twistDeg: 0,
-        });
         if (current.length === 0) {
-          return [nextJoint];
+          return [joint];
         }
-        const [firstJoint] = current;
-        const updatedFirst: Joint = createBallSocketJoint({
-          ...firstJoint,
-          ballConnectorId: options.ballConnectorId,
-          socketConnectorId: options.socketConnectorId,
-          offset: 0,
-          twistDeg: 0,
-        });
-        return [updatedFirst, ...current.slice(1)];
+        // Replace the first joint (we only support one active joint)
+        return [joint, ...current.slice(1)];
       });
     },
     [],
@@ -246,6 +232,18 @@ export function App() {
         current.map((joint) =>
           joint.id === jointId ? { ...joint, offset } : joint,
         ),
+      );
+    },
+    [],
+  );
+
+  const handleChangeJointParameter = useCallback(
+    (jointId: string, parameter: string, value: number) => {
+      setJoints((current) =>
+        current.map((joint) => {
+          if (joint.id !== jointId) return joint;
+          return { ...joint, [parameter]: value };
+        }),
       );
     },
     [],
@@ -409,6 +407,7 @@ export function App() {
             onSelectConnector={setSelectedConnectorId}
             onCreateJoint={handleCreateJoint}
             onChangeJointOffset={handleChangeJointOffset}
+            onChangeJointParameter={handleChangeJointParameter}
             onDeleteJoint={handleDeleteJoint}
           />
         </aside>

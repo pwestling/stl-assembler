@@ -157,3 +157,25 @@ export function createBallSocketJoint(options: {
     twistDeg: options.twistDeg,
   };
 }
+
+// Helper function for creating face-face joints
+export function createFaceFaceJoint(options: {
+  id: string;
+  faceAConnectorId: string;
+  faceBConnectorId: string;
+  offsetNormal: number;
+  slideX: number;
+  slideY: number;
+  twistDeg: number;
+}): FaceFaceJoint {
+  return {
+    id: options.id,
+    type: "face-face",
+    faceAConnectorId: options.faceAConnectorId,
+    faceBConnectorId: options.faceBConnectorId,
+    offsetNormal: options.offsetNormal,
+    slideX: options.slideX,
+    slideY: options.slideY,
+    twistDeg: options.twistDeg,
+  };
+}

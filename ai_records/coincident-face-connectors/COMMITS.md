@@ -33,7 +33,7 @@
    - Add twist (rotation) support around normal
    - Create test harness for joint calculations
 
-6. [ ] Extend joints panel for face connectors
+6. [x] Extend joints panel for face connectors
    - Update connector selection to include face type
    - Add UI controls for offset, slide, and twist
    - Implement joint creation and updates
