@@ -552,12 +552,16 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         ? indexAttr.count / 3
         : positionAttr.count / 3;
 
-      const seedBase = faceIndex * 3;
       const seedIndices: number[] = [];
-      for (let i = 0; i < 3; i += 1) {
-        seedIndices.push(
-          indexAttr ? indexAttr.getX(seedBase + i) : seedBase + i,
-        );
+      if (hit.face) {
+        seedIndices.push(hit.face.a, hit.face.b, hit.face.c);
+      } else {
+        const seedBase = faceIndex * 3;
+        for (let i = 0; i < 3; i += 1) {
+          seedIndices.push(
+            indexAttr ? indexAttr.getX(seedBase + i) : seedBase + i,
+          );
+        }
       }
 
       const seedP0 = new THREE.Vector3(
@@ -625,7 +629,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         }
         normal.normalize();
         const dot = normal.dot(seedNormal);
-        if (!Number.isFinite(dot) || dot < minDot) {
+        const alignment = Math.abs(dot);
+        if (!Number.isFinite(alignment) || alignment < minDot) {
           continue;
         }
 
