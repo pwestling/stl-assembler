@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import * as THREE from "three";
 import { Viewport3D, type Viewport3DHandle } from "./Viewport3D";
 import { PartsPanel } from "./PartsPanel";
 import { JointsPanel } from "./JointsPanel";
@@ -11,128 +10,15 @@ import type {
   PartTransformUpdate,
   Joint,
 } from "./parts";
-import { loadStlFromFile } from "./stlLoader";
 import {
   loadProject as loadPersistedProject,
   saveProject as saveProjectSnapshot,
   type ProjectState,
 } from "./projectPersistence";
+import { applyJointToParts } from "./services/jointCalculations";
+import { applyPartTransform } from "./services/transformUtilities";
+import { handleFileInputChange as processFileInput } from "./services/fileLoadingService";
 import "./styles.css";
-
-function degreesToRadians(degrees: number): number {
-  return (degrees * Math.PI) / 180;
-}
-
-function applyJointToParts(parts: Part[], joint: Joint): Part[] {
-  const nextParts = [...parts];
-
-  let ballConnector: Connector | null = null;
-  let socketConnector: Connector | null = null;
-  let ballPart: Part | null = null;
-  let socketPart: Part | null = null;
-
-  for (const part of parts) {
-    if (!part.connectors || part.connectors.length === 0) {
-      continue;
-    }
-    for (const connector of part.connectors) {
-      if (connector.id === joint.ballConnectorId && connector.type === "ball") {
-        ballConnector = connector;
-        ballPart = part;
-      } else if (
-        connector.id === joint.socketConnectorId &&
-        connector.type === "socket"
-      ) {
-        socketConnector = connector;
-        socketPart = part;
-      }
-    }
-  }
-
-  if (!ballConnector || !socketConnector || !ballPart || !socketPart) {
-    return parts;
-  }
-
-  const ballPosition = ballPart.position;
-  const ballRotation = ballPart.rotation;
-  const socketPosition = socketPart.position;
-  const socketRotation = socketPart.rotation;
-
-  const ballEuler = new THREE.Euler(
-    degreesToRadians(ballRotation.x),
-    degreesToRadians(ballRotation.y),
-    degreesToRadians(ballRotation.z),
-    "XYZ",
-  );
-
-  const socketEuler = new THREE.Euler(
-    degreesToRadians(socketRotation.x),
-    degreesToRadians(socketRotation.y),
-    degreesToRadians(socketRotation.z),
-    "XYZ",
-  );
-
-  const socketCenterLocal = new THREE.Vector3(
-    socketConnector.socket.center.x,
-    socketConnector.socket.center.y,
-    socketConnector.socket.center.z,
-  );
-  const socketAxisLocal = new THREE.Vector3(
-    socketConnector.socket.axis.x,
-    socketConnector.socket.axis.y,
-    socketConnector.socket.axis.z,
-  );
-
-  const socketPositionVec = new THREE.Vector3(
-    socketPosition.x,
-    socketPosition.y,
-    socketPosition.z,
-  );
-
-  const socketCenterWorld = socketCenterLocal
-    .clone()
-    .applyEuler(socketEuler)
-    .add(socketPositionVec);
-
-  const socketAxisWorld = socketAxisLocal
-    .clone()
-    .applyEuler(socketEuler)
-    .normalize();
-
-  if (!Number.isFinite(socketAxisWorld.x)) {
-    return parts;
-  }
-
-  const ballCenterLocal = new THREE.Vector3(
-    ballConnector.sphere.center.x,
-    ballConnector.sphere.center.y,
-    ballConnector.sphere.center.z,
-  );
-
-  const ballCenterRotated = ballCenterLocal
-    .clone()
-    .applyEuler(ballEuler);
-
-  const targetCenterWorld = socketCenterWorld
-    .clone()
-    .add(socketAxisWorld.clone().multiplyScalar(joint.offset));
-
-  const newBallPosition = targetCenterWorld.sub(ballCenterRotated);
-
-  return nextParts.map((part) => {
-    if (part.id !== ballPart?.id) {
-      return part;
-    }
-    return {
-      ...part,
-      position: {
-        x: newBallPosition.x,
-        y: newBallPosition.y,
-        z: newBallPosition.z,
-      },
-    };
-  });
-}
 
 export function App() {
   const [parts, setParts] = useState<Part[]>([]);
@@ -151,45 +37,29 @@ export function App() {
 
   const handleFileInputChange = useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const fileList = event.target.files;
-      if (!fileList || fileList.length === 0) {
+      const result = await processFileInput(event);
+      if (!result) {
         return;
       }
 
-      const files = Array.from(fileList);
-      const loadedParts: Part[] = [];
+      // Store STL buffers
+      for (const [partId, buffer] of result.stlBuffers) {
+        partStlBuffersRef.current.set(partId, buffer);
+      }
 
-      for (const file of files) {
-        try {
-          const loaded = await loadStlFromFile(file);
-          const partId = createPartId();
-          if (loaded.sourceBuffer) {
-            partStlBuffersRef.current.set(partId, loaded.sourceBuffer);
-          }
-          loadedParts.push({
-            id: partId,
-            name: file.name,
-            geometry: loaded.geometry,
-            triangleCount: loaded.triangleCount,
-            position: { x: 0, y: 0, z: 0 },
-            rotation: { x: 0, y: 0, z: 0 },
-          });
-        } catch (error) {
-          // eslint-disable-next-line no-console
-          console.error("Failed to load STL file", file.name, error);
-        }
+      // Log any errors
+      for (const error of result.errors) {
+        // eslint-disable-next-line no-console
+        console.error("Failed to load STL file", error.fileName, error.error);
       }
 
       setParts((current) => {
-        const nextParts = [...current, ...loadedParts];
-        if (!selectedPartId && nextParts.length > 0 && loadedParts.length > 0) {
-          setSelectedPartId(loadedParts[loadedParts.length - 1].id);
+        const nextParts = [...current, ...result.loadedParts];
+        if (!selectedPartId && nextParts.length > 0 && result.loadedParts.length > 0) {
+          setSelectedPartId(result.loadedParts[result.loadedParts.length - 1].id);
         }
         return nextParts;
       });
-
-      // Allow re-selecting the same file(s).
-      event.target.value = "";
     },
     [selectedPartId],
   );
@@ -201,108 +71,7 @@ export function App() {
           if (part.id !== partId) {
             return part;
           }
-
-          const nextPosition = {
-            ...part.position,
-            ...(update.position ?? {}),
-          };
-
-          const nextRotation = {
-            ...part.rotation,
-            ...(update.rotation ?? {}),
-          };
-
-          // If there is no rotation update, fall back to simple transform application.
-          if (!update.rotation) {
-            return {
-              ...part,
-              position: nextPosition,
-              rotation: nextRotation,
-            };
-          }
-
-          // When a part has one or more ball connectors, rotate around a ball center:
-          // - Use the selected connector if it is a ball on this part.
-          // - Otherwise, use the first ball connector on this part.
-          const connectors = part.connectors;
-          if (!connectors || connectors.length === 0) {
-            return {
-              ...part,
-              position: nextPosition,
-              rotation: nextRotation,
-            };
-          }
-
-          const ballConnectors = connectors.filter(
-            (connector) => connector.type === "ball",
-          );
-
-          if (ballConnectors.length === 0) {
-            return {
-              ...part,
-              position: nextPosition,
-              rotation: nextRotation,
-            };
-          }
-
-          let pivotBall = ballConnectors[0];
-          if (selectedConnectorId) {
-            const selectedBall = ballConnectors.find(
-              (connector) => connector.id === selectedConnectorId,
-            );
-            if (selectedBall) {
-              pivotBall = selectedBall;
-            }
-          }
-
-          const pivotLocal = new THREE.Vector3(
-            pivotBall.sphere.center.x,
-            pivotBall.sphere.center.y,
-            pivotBall.sphere.center.z,
-          );
-
-          const prevEuler = new THREE.Euler(
-            degreesToRadians(part.rotation.x),
-            degreesToRadians(part.rotation.y),
-            degreesToRadians(part.rotation.z),
-            "XYZ",
-          );
-
-          const nextEuler = new THREE.Euler(
-            degreesToRadians(nextRotation.x),
-            degreesToRadians(nextRotation.y),
-            degreesToRadians(nextRotation.z),
-            "XYZ",
-          );
-
-          const prevPositionVec = new THREE.Vector3(
-            part.position.x,
-            part.position.y,
-            part.position.z,
-          );
-
-          const worldPivotBefore = pivotLocal
-            .clone()
-            .applyEuler(prevEuler)
-            .add(prevPositionVec);
-
-          const pivotRotatedAfter = pivotLocal
-            .clone()
-            .applyEuler(nextEuler);
-
-          const nextPositionVec = worldPivotBefore
-            .clone()
-            .sub(pivotRotatedAfter);
-
-          return {
-            ...part,
-            position: {
-              x: nextPositionVec.x,
-              y: nextPositionVec.y,
-              z: nextPositionVec.z,
-            },
-            rotation: nextRotation,
-          };
+          return applyPartTransform(part, update, selectedConnectorId);
         }),
       );
     },
@@ -603,12 +372,6 @@ export function App() {
       </div>
     </div>
   );
-}
-
-function createPartId(): string {
-  return `part-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
 }
 
 function createConnectorId(): string {
