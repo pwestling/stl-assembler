@@ -78,3 +78,60 @@ Offset + twist + 2D slide (4 DOF)
 - More complex UI than ball-socket
 - Need to carefully order transform operations
 - Intuitive for users familiar with CAD constraints
+
+## ADR-005: Joint Type Discrimination
+
+### Context
+Need to support both ball-socket and face-face joints in the same system.
+
+### Options Considered
+1. Single Joint interface with optional fields
+2. Separate BallSocketJoint and FaceFaceJoint types
+3. Discriminated union with type field
+
+### Decision
+Discriminated union with type field: `type: "ball-socket" | "face-face"`
+
+### Consequences
+- Type-safe at compile time
+- Easy to add new joint types
+- Requires type guards for runtime checks
+- Clean separation of joint-specific parameters
+
+## ADR-006: Backward Compatibility for Persistence
+
+### Context
+Existing projects have joints without type field (v1 format).
+
+### Options Considered
+1. Force migration on load
+2. Support both v1 and v2 formats
+3. Version the entire database
+
+### Decision
+Support both v1 (implicit ball-socket) and v2 (explicit type) formats
+
+### Consequences
+- Seamless upgrade for existing users
+- Slightly more complex deserialization logic
+- No data loss or forced migrations
+- Can deprecate v1 support in future
+
+## ADR-007: Face Basis Vector Computation
+
+### Context
+Need consistent local coordinate system for slide parameters on arbitrary face orientations.
+
+### Options Considered
+1. Use world X/Y axes projected onto face
+2. Compute basis from face normal using cross products
+3. Use face boundary to determine "up" direction
+
+### Decision
+Compute orthogonal basis vectors from face normal using cross products with world up
+
+### Consequences
+- Consistent behavior across different face orientations
+- slideX always goes "right", slideY always goes "up" relative to view
+- May need special handling for near-horizontal faces
+- Independent of face boundary shape

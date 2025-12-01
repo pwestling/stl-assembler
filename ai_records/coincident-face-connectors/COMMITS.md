@@ -39,12 +39,12 @@
    - Implement joint creation and updates
    - Support face-face joint visualization
 
-7. [ ] Update persistence layer for face connectors and joints
+7. [x] Update persistence layer for face connectors and joints
    - Extend serialization for face connector data
    - Update deserialization to handle face connectors
    - Test backward compatibility with existing projects
 
-8. [ ] Add multi-face constraint solving (if time permits)
+8. [ ] Add multi-face constraint solving (deferred)
    - Implement least-squares solver for multiple face pairs
    - Add constraint validation and feedback
    - Test with various constraint scenarios

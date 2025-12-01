@@ -177,3 +177,30 @@
   - ADR: `ai_records/extract-business-logic-from-app/ADR.md`
   - TESTING: `ai_records/extract-business-logic-from-app/TESTING.md`
   - COMMITS: `ai_records/extract-business-logic-from-app/COMMITS.md`
+
+## coincident-face-connectors
+
+- **Description**: Add face connectors for aligning planar surfaces between STL parts, enabling pin/slot and general face-to-face assembly.
+- **Date**: 2025-12-01
+- **Summary**:
+  - Implemented face detection using flood-fill algorithm with 5° normal threshold to identify planar regions from single clicks.
+  - Added plane fitting using eigenvalue decomposition for accurate face geometry extraction.
+  - Created face-face joint calculations supporting gap (normal offset), 2D slide (X/Y), and twist parameters for 4 DOF control.
+  - Added face connector visualization with boundary outlines and normal vector arrows.
+  - Extended joints panel UI to support both ball-socket and face-face joint types with appropriate parameter controls.
+  - Implemented backward-compatible persistence using discriminated union types for joints.
+  - Added comprehensive test harness validating all joint calculation scenarios.
+- **Key Decisions**:
+  - Pivoted from pin/slot specific connectors to general coincident face approach for broader applicability.
+  - Used discriminated union types (`type: "ball-socket" | "face-face"`) for type-safe joint handling.
+  - Computed consistent basis vectors for slide parameters that work on arbitrary face orientations.
+- **Deferred/Follow-ups**:
+  - Multi-face constraint solving would require least-squares solver implementation
+  - Manual boundary editing for complex face regions
+  - Face connector editing after creation
+  - Visual feedback during face detection hover
+- **Files**:
+  - PLAN: `ai_records/coincident-face-connectors/PLAN.md`
+  - ADR: `ai_records/coincident-face-connectors/ADR.md`
+  - TESTING: `ai_records/coincident-face-connectors/TESTING.md`
+  - COMMITS: `ai_records/coincident-face-connectors/COMMITS.md`
