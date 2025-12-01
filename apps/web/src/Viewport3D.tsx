@@ -10,10 +10,12 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type {
   ConnectorSphere,
   ConnectorSocket,
+  ConnectorFace,
   Part,
 } from "./parts";
 import { fitSphereToPoints } from "./geometry/fitSphere";
 import { fitPlaneNormalToPoints } from "./geometry/fitPlane";
+import { detectFaceRegion } from "./geometry/detectFaceRegion";
 
 interface Viewport3DProps {
   parts: Part[];
@@ -28,6 +30,11 @@ interface Viewport3DProps {
   onCreateSocketConnector: (options: {
     partId: string;
     socket: ConnectorSocket;
+  }) => void;
+  isAddingFaceConnector: boolean;
+  onCreateFaceConnector: (options: {
+    partId: string;
+    face: ConnectorFace;
   }) => void;
 }
 
@@ -52,6 +59,12 @@ const SAMPLE_POINT_MATERIAL_SOCKET = new THREE.MeshStandardMaterial({
   roughness: 0.3,
 });
 
+const SAMPLE_POINT_MATERIAL_FACE = new THREE.MeshStandardMaterial({
+  color: 0x6699ff,
+  metalness: 0.0,
+  roughness: 0.3,
+});
+
 export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
   (
     {
@@ -62,6 +75,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       onCreateBallConnector,
       isAddingSocketConnector,
       onCreateSocketConnector,
+      isAddingFaceConnector,
+      onCreateFaceConnector,
     },
     ref,
   ) => {
@@ -74,11 +89,12 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     const raycasterRef = useRef(new THREE.Raycaster());
     const samplesRef = useRef<{
       partId: string;
-      mode: "ball" | "socket";
+      mode: "ball" | "socket" | "face";
       points: THREE.Vector3[];
+      triangleIndex?: number;
     } | null>(null);
     const [samplingStatus, setSamplingStatus] = useState<{
-      mode: "ball" | "socket";
+      mode: "ball" | "socket" | "face";
       selectedCount: number;
       requiredCount: number;
     } | null>(null);
@@ -334,12 +350,12 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
   );
 
     useEffect(() => {
-      if (!isAddingBallConnector && !isAddingSocketConnector) {
+      if (!isAddingBallConnector && !isAddingSocketConnector && !isAddingFaceConnector) {
         samplesRef.current = null;
         clearSampleMarkers(sampleMarkersGroupRef);
         setSamplingStatus(null);
       }
-    }, [isAddingBallConnector, isAddingSocketConnector]);
+    }, [isAddingBallConnector, isAddingSocketConnector, isAddingFaceConnector]);
 
     useEffect(() => {
       samplesRef.current = null;
@@ -351,7 +367,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     event: React.PointerEvent<HTMLDivElement>,
   ): void {
     if (
-      (!isAddingBallConnector && !isAddingSocketConnector) ||
+      (!isAddingBallConnector && !isAddingSocketConnector && !isAddingFaceConnector) ||
       !selectedPartId
     ) {
       return;
@@ -402,9 +418,55 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       const worldPoint = hit.point.clone();
       const localPoint = hitObject.worldToLocal(worldPoint);
 
-      const mode: "ball" | "socket" = isAddingBallConnector
+      const mode: "ball" | "socket" | "face" = isAddingBallConnector
       ? "ball"
-      : "socket";
+      : isAddingSocketConnector
+      ? "socket"
+      : "face";
+
+      // Handle face connector creation separately
+      if (mode === "face") {
+        const geometry = hitObject.geometry as THREE.BufferGeometry;
+        const faceIndex = hit.faceIndex;
+        
+        if (faceIndex === undefined) {
+          return;
+        }
+        
+        // Detect the face region from the clicked triangle
+        const triangleIndex = Math.floor(faceIndex / 3);
+        const faceResult = detectFaceRegion(geometry, triangleIndex, 5);
+        
+        if (!faceResult) {
+          return;
+        }
+        
+        // Convert boundary points to object space
+        const boundaryPoints = faceResult.boundaryPoints.map(p => ({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+        }));
+        
+        onCreateFaceConnector({
+          partId: selectedPartId,
+          face: {
+            point: {
+              x: faceResult.plane.point.x,
+              y: faceResult.plane.point.y,
+              z: faceResult.plane.point.z,
+            },
+            normal: {
+              x: faceResult.plane.normal.x,
+              y: faceResult.plane.normal.y,
+              z: faceResult.plane.normal.z,
+            },
+            boundaryPoints: boundaryPoints.length > 0 ? boundaryPoints : undefined,
+          },
+        });
+        
+        return;
+      }
 
       const existing = samplesRef.current;
       if (!existing || existing.partId !== selectedPartId) {
@@ -525,7 +587,9 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
               <span className="viewport-sampling-overlay-label">
                 {samplingStatus.mode === "ball"
                   ? "Ball connector"
-                  : "Socket connector"}
+                  : samplingStatus.mode === "socket"
+                  ? "Socket connector"
+                  : "Face connector"}
               </span>
               {": "}
               {samplingStatus.selectedCount} / {samplingStatus.requiredCount}{" "}
@@ -558,7 +622,7 @@ function clearSampleMarkers(groupRef: React.RefObject<THREE.Group | null>) {
 function addSampleMarker(
   groupRef: React.RefObject<THREE.Group | null>,
   worldPoint: THREE.Vector3,
-  mode: "ball" | "socket",
+  mode: "ball" | "socket" | "face",
 ) {
   const group = groupRef.current;
   if (!group) {
@@ -568,7 +632,9 @@ function addSampleMarker(
   const material =
     mode === "ball"
       ? SAMPLE_POINT_MATERIAL_BALL
-      : SAMPLE_POINT_MATERIAL_SOCKET;
+      : mode === "socket"
+      ? SAMPLE_POINT_MATERIAL_SOCKET
+      : SAMPLE_POINT_MATERIAL_FACE;
 
   const marker = new THREE.Mesh(SAMPLE_POINT_GEOMETRY, material);
   marker.position.copy(worldPoint);

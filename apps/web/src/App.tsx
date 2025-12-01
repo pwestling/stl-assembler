@@ -6,11 +6,12 @@ import type {
   Connector,
   ConnectorSphere,
   ConnectorSocket,
+  ConnectorFace,
   Part,
   PartTransformUpdate,
   Joint,
 } from "./parts";
-import { createBallSocketJoint } from "./parts";
+import { createBallSocketJoint, isFaceConnector } from "./parts";
 import {
   loadProject as loadPersistedProject,
   saveProject as saveProjectSnapshot,
@@ -30,6 +31,8 @@ export function App() {
   const [isAddingBallConnector, setIsAddingBallConnector] =
     useState(false);
   const [isAddingSocketConnector, setIsAddingSocketConnector] =
+    useState(false);
+  const [isAddingFaceConnector, setIsAddingFaceConnector] = 
     useState(false);
   const viewportRef = useRef<Viewport3DHandle | null>(null);
   const partStlBuffersRef = useRef<Map<string, ArrayBuffer>>(
@@ -99,6 +102,7 @@ export function App() {
     }
     setIsAddingBallConnector((current) => !current);
     setIsAddingSocketConnector(false);
+    setIsAddingFaceConnector(false);
   }, [selectedPartId]);
 
   const handleToggleAddSocketConnector = useCallback(() => {
@@ -107,6 +111,16 @@ export function App() {
     }
     setIsAddingSocketConnector((current) => !current);
     setIsAddingBallConnector(false);
+    setIsAddingFaceConnector(false);
+  }, [selectedPartId]);
+
+  const handleToggleAddFaceConnector = useCallback(() => {
+    if (!selectedPartId) {
+      return;
+    }
+    setIsAddingFaceConnector((current) => !current);
+    setIsAddingBallConnector(false);
+    setIsAddingSocketConnector(false);
   }, [selectedPartId]);
 
   const handleCreateBallConnector = useCallback(
@@ -165,6 +179,36 @@ export function App() {
         }),
       );
       setIsAddingSocketConnector(false);
+    },
+    [],
+  );
+
+  const handleCreateFaceConnector = useCallback(
+    (options: { partId: string; face: ConnectorFace }) => {
+      setParts((current) =>
+        current.map((part) => {
+          if (part.id !== options.partId) {
+            return part;
+          }
+
+          const existingConnectors = part.connectors ?? [];
+          const existingFaces = existingConnectors.filter(isFaceConnector);
+
+          const newConnector: Connector = {
+            id: createConnectorId(),
+            partId: options.partId,
+            type: "face",
+            label: `Face ${existingFaces.length + 1}`,
+            face: options.face,
+          };
+
+          return {
+            ...part,
+            connectors: [...existingConnectors, newConnector],
+          };
+        }),
+      );
+      setIsAddingFaceConnector(false);
     },
     [],
   );
@@ -320,6 +364,16 @@ export function App() {
               ? "Click points for socket…"
               : "Add socket connector"}
           </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleToggleAddFaceConnector}
+            disabled={!selectedPartId}
+          >
+            {isAddingFaceConnector
+              ? "Click on face…"
+              : "Add face connector"}
+          </button>
         </div>
       </header>
       <div className="app-body">
@@ -368,6 +422,8 @@ export function App() {
             onCreateBallConnector={handleCreateBallConnector}
             isAddingSocketConnector={isAddingSocketConnector}
             onCreateSocketConnector={handleCreateSocketConnector}
+            isAddingFaceConnector={isAddingFaceConnector}
+            onCreateFaceConnector={handleCreateFaceConnector}
           />
         </main>
       </div>

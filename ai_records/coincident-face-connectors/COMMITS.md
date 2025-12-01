@@ -8,7 +8,7 @@
    - Update Connector union type
    - Extend Joint model to support face-face joints
 
-2. [ ] Implement face detection algorithm with flood-fill expansion
+2. [x] Implement face detection algorithm with flood-fill expansion
    - Create detectFaceRegion function using 5° threshold
    - Build triangle adjacency data structure
    - Implement boundary polygon extraction
