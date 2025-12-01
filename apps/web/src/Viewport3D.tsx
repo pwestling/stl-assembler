@@ -384,9 +384,9 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
               normalVec,
             );
             planeMesh.position.copy(
-              centerLocal.clone().add(
-                normalVec.clone().multiplyScalar(0.001),
-              ),
+              centerLocal
+                .clone()
+                .add(normalVec.clone().multiplyScalar(0.1)),
             );
             planeMesh.setRotationFromMatrix(orientation);
 
