@@ -14,7 +14,7 @@
    - Implement boundary polygon extraction
    - Add face detection tests with synthetic meshes
 
-3. [ ] Add face connector UI controls and creation mode
+3. [x] Add face connector UI controls and creation mode
    - Add "Add face connector" button to header
    - Implement face connector authoring mode in Viewport3D
    - Show visual feedback during face detection

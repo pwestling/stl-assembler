@@ -288,6 +288,119 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
             connectorMesh.userData.connectorId = connector.id;
 
             mesh.add(connectorMesh);
+          } else if (connector.type === "face") {
+            // Create face connector visualization
+            const connectorMaterial = new THREE.MeshStandardMaterial({
+              color: 0x6699ff,
+              metalness: 0.0,
+              roughness: 0.3,
+              transparent: true,
+              opacity: 0.7,
+              side: THREE.DoubleSide,
+            });
+
+            // Create geometry for the face
+            let faceGeometry: THREE.BufferGeometry;
+            
+            if (connector.face.boundaryPoints && connector.face.boundaryPoints.length > 2) {
+              // Create a shape from boundary points
+              const shape = new THREE.Shape();
+              const normal = new THREE.Vector3(
+                connector.face.normal.x,
+                connector.face.normal.y,
+                connector.face.normal.z,
+              );
+              
+              // Project boundary points onto a 2D plane perpendicular to normal
+              const basis1 = new THREE.Vector3();
+              const basis2 = new THREE.Vector3();
+              
+              // Create orthogonal basis vectors
+              if (Math.abs(normal.x) < 0.9) {
+                basis1.crossVectors(new THREE.Vector3(1, 0, 0), normal).normalize();
+              } else {
+                basis1.crossVectors(new THREE.Vector3(0, 1, 0), normal).normalize();
+              }
+              basis2.crossVectors(normal, basis1);
+              
+              const center = new THREE.Vector3(
+                connector.face.point.x,
+                connector.face.point.y,
+                connector.face.point.z,
+              );
+              
+              // Project points onto 2D plane
+              const points2D = connector.face.boundaryPoints.map(p => {
+                const point3D = new THREE.Vector3(p.x, p.y, p.z).sub(center);
+                return new THREE.Vector2(
+                  point3D.dot(basis1),
+                  point3D.dot(basis2)
+                );
+              });
+              
+              // Create shape from 2D points
+              shape.moveTo(points2D[0].x, points2D[0].y);
+              for (let i = 1; i < points2D.length; i++) {
+                shape.lineTo(points2D[i].x, points2D[i].y);
+              }
+              shape.closePath();
+              
+              faceGeometry = new THREE.ShapeGeometry(shape);
+              
+              // Transform geometry back to 3D
+              const matrix = new THREE.Matrix4();
+              matrix.makeBasis(basis1, basis2, normal);
+              matrix.setPosition(center);
+              faceGeometry.applyMatrix4(matrix);
+            } else {
+              // Fallback to simple plane
+              const planeSize = 20;
+              faceGeometry = new THREE.PlaneGeometry(planeSize, planeSize);
+            }
+            
+            const faceMesh = new THREE.Mesh(faceGeometry, connectorMaterial);
+            
+            // Only position and orient if using fallback plane
+            if (!connector.face.boundaryPoints || connector.face.boundaryPoints.length <= 2) {
+              faceMesh.position.set(
+                connector.face.point.x,
+                connector.face.point.y,
+                connector.face.point.z,
+              );
+              
+              const normal = new THREE.Vector3(
+                connector.face.normal.x,
+                connector.face.normal.y,
+                connector.face.normal.z,
+              );
+              const quaternion = new THREE.Quaternion();
+              quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+              faceMesh.setRotationFromQuaternion(quaternion);
+            }
+            
+            faceMesh.userData.partId = part.id;
+            faceMesh.userData.connectorId = connector.id;
+            
+            mesh.add(faceMesh);
+            
+            // Add normal arrow
+            const arrowLength = 30;
+            const arrowHelper = new THREE.ArrowHelper(
+              normal,
+              new THREE.Vector3(
+                connector.face.point.x,
+                connector.face.point.y,
+                connector.face.point.z,
+              ),
+              arrowLength,
+              0x6699ff,
+              arrowLength * 0.3,
+              arrowLength * 0.2
+            );
+            arrowHelper.userData.partId = part.id;
+            arrowHelper.userData.connectorId = connector.id;
+            
+            mesh.add(arrowHelper);
           }
         }
       }
@@ -647,22 +760,26 @@ function updateSelectionHighlight(
   selectedConnectorId: string | null,
 ) {
   group.traverse((object) => {
-    if (!(object instanceof THREE.Mesh)) {
-      return;
-    }
-
-    const material = object.material;
     const isSelected =
       object.userData.partId === selectedPartId ||
       (selectedConnectorId != null &&
         object.userData.connectorId === selectedConnectorId);
 
-    if (Array.isArray(material)) {
-      for (const entry of material) {
-        applyHighlight(entry, isSelected);
+    if (object instanceof THREE.Mesh) {
+      const material = object.material;
+      if (Array.isArray(material)) {
+        for (const entry of material) {
+          applyHighlight(entry, isSelected);
+        }
+      } else {
+        applyHighlight(material, isSelected);
       }
-    } else {
-      applyHighlight(material, isSelected);
+    } else if (object instanceof THREE.ArrowHelper && isSelected) {
+      // Highlight arrow helper by changing its color
+      object.setColor(0xffff00); // Yellow when selected
+    } else if (object instanceof THREE.ArrowHelper && !isSelected) {
+      // Reset arrow color
+      object.setColor(0x6699ff); // Original blue
     }
   });
 }
