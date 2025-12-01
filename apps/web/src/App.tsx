@@ -332,6 +332,27 @@ export function App() {
     setJointApplicationVersion((current) => current + 1);
   }, []);
 
+  const handleClearProject = useCallback(() => {
+    const emptyBuffers = new Map<string, ArrayBuffer>();
+    const emptyState: ProjectState = {
+      parts: [],
+      joints: [],
+      selectedPartId: null,
+      selectedConnectorId: null,
+    };
+
+    partStlBuffersRef.current = emptyBuffers;
+    setParts(emptyState.parts);
+    setJoints(emptyState.joints);
+    setSelectedPartId(emptyState.selectedPartId);
+    setSelectedConnectorId(emptyState.selectedConnectorId);
+
+    void saveProjectSnapshot({
+      state: emptyState,
+      partStlBuffers: emptyBuffers,
+    });
+  }, []);
+
   useEffect(() => {
     let isCancelled = false;
 
@@ -450,6 +471,13 @@ export function App() {
             {isAddingFaceConnector
               ? "Click face for connector…"
               : "Add face connector"}
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleClearProject}
+          >
+            Clear project
           </button>
         </div>
       </header>
