@@ -89,6 +89,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     const frameIdRef = useRef<number | null>(null);
     const partsGroupRef = useRef<THREE.Group | null>(null);
     const sampleMarkersGroupRef = useRef<THREE.Group | null>(null);
+    const faceDebugGroupRef = useRef<THREE.Group | null>(null);
     const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
     const controlsRef = useRef<OrbitControls | null>(null);
     const raycasterRef = useRef(new THREE.Raycaster());
@@ -146,6 +147,10 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       scene.add(sampleMarkersGroup);
       sampleMarkersGroupRef.current = sampleMarkersGroup;
 
+      const faceDebugGroup = new THREE.Group();
+      scene.add(faceDebugGroup);
+      faceDebugGroupRef.current = faceDebugGroup;
+
       const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
       directionalLight.position.set(4, 6, 2);
       scene.add(directionalLight);
@@ -197,6 +202,11 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         if (sampleMarkersGroupRef.current) {
           sampleMarkersGroupRef.current.clear();
           sampleMarkersGroupRef.current = null;
+        }
+
+        if (faceDebugGroupRef.current) {
+          faceDebugGroupRef.current.clear();
+          faceDebugGroupRef.current = null;
         }
       };
     }, []);
@@ -472,8 +482,15 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     }, [isAddingBallConnector, isAddingSocketConnector]);
 
     useEffect(() => {
+      if (!isAddingFaceConnector) {
+        clearFaceDebug(faceDebugGroupRef);
+      }
+    }, [isAddingFaceConnector]);
+
+    useEffect(() => {
       samplesRef.current = null;
       clearSampleMarkers(sampleMarkersGroupRef);
+      clearFaceDebug(faceDebugGroupRef);
       setSamplingStatus(null);
     }, [selectedPartId]);
 
@@ -766,6 +783,41 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         return;
       }
 
+      // Visualize the included triangles in world space for debugging.
+      const debugGroup = faceDebugGroupRef.current;
+      if (debugGroup && localPoints.length >= 3) {
+        clearFaceDebug(faceDebugGroupRef);
+        const worldPositions = new Float32Array(localPoints.length * 3);
+        for (let i = 0; i < localPoints.length; i += 1) {
+          const worldPoint = localPoints[i]
+            .clone()
+            .applyMatrix4(hitObject.matrixWorld);
+          worldPositions[i * 3] = worldPoint.x;
+          worldPositions[i * 3 + 1] = worldPoint.y;
+          worldPositions[i * 3 + 2] = worldPoint.z;
+        }
+
+        const debugGeometry = new THREE.BufferGeometry();
+        debugGeometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(worldPositions, 3),
+        );
+
+        const debugMaterial = new THREE.MeshBasicMaterial({
+          color: 0xff00ff,
+          transparent: true,
+          opacity: 0.5,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+
+        const debugMesh = new THREE.Mesh(
+          debugGeometry,
+          debugMaterial,
+        );
+        debugGroup.add(debugMesh);
+      }
+
       onCreateFaceConnector({
         partId: selectedPartId,
         plane: {
@@ -943,6 +995,17 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
 );
 
 function clearSampleMarkers(groupRef: React.RefObject<THREE.Group | null>) {
+  const group = groupRef.current;
+  if (!group) {
+    return;
+  }
+
+  for (const child of [...group.children]) {
+    group.remove(child);
+  }
+}
+
+function clearFaceDebug(groupRef: React.RefObject<THREE.Group | null>) {
   const group = groupRef.current;
   if (!group) {
     return;
