@@ -2,7 +2,7 @@
 
 ## Planned Commits
 
-1. [ ] Add face connector domain models and extend connector types
+1. [x] Add face connector domain models and extend connector types
    - Add `face` to ConnectorType enum
    - Create FaceConnector interface with plane data
    - Update Connector union type

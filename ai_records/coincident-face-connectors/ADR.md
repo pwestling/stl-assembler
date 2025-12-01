@@ -19,6 +19,26 @@ Flood-fill with 5° normal threshold
 - May need tuning for different mesh densities
 - Clear boundaries at normal discontinuities
 
+## ADR-004: Plane Fitting Method
+
+### Context
+Need to fit a plane to detected face region points for accurate normal and position.
+
+### Options Considered
+1. Simple 3-point plane (fast but inaccurate)
+2. Least squares fit using SVD
+3. Least squares fit using eigenvalue decomposition
+4. RANSAC for outlier rejection
+
+### Decision
+Least squares using covariance matrix eigenvalue decomposition
+
+### Consequences
+- Accurate plane fit for all points
+- Handles noise well
+- More complex than 3-point method
+- No outlier rejection (assumed clean geometry)
+
 ## ADR-002: Face Connector Data Model
 
 ### Context
