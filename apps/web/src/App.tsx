@@ -34,6 +34,8 @@ export function App() {
     useState(false);
   const [jointApplicationVersion, setJointApplicationVersion] =
     useState(0);
+  const [facePlaneMaxAngleDeg, setFacePlaneMaxAngleDeg] =
+    useState(7.5);
   const viewportRef = useRef<Viewport3DHandle | null>(null);
   const partStlBuffersRef = useRef<Map<string, ArrayBuffer>>(
     new Map(),
@@ -472,6 +474,25 @@ export function App() {
               ? "Click face for connector…"
               : "Add face connector"}
           </button>
+          <label className="joints-panel-select-label">
+            Face angle tol (deg)
+            <input
+              type="number"
+              className="joints-panel-offset-input"
+              value={facePlaneMaxAngleDeg}
+              onChange={(event) => {
+                const nextValue = Number.parseFloat(
+                  event.currentTarget.value,
+                );
+                if (!Number.isFinite(nextValue)) {
+                  return;
+                }
+                setFacePlaneMaxAngleDeg(
+                  Math.max(0, Math.min(45, nextValue)),
+                );
+              }}
+            />
+          </label>
           <button
             type="button"
             className="secondary-button"
@@ -532,6 +553,7 @@ export function App() {
             onCreateSocketConnector={handleCreateSocketConnector}
             isAddingFaceConnector={isAddingFaceConnector}
             onCreateFaceConnector={handleCreateFaceConnector}
+            facePlaneMaxAngleDeg={facePlaneMaxAngleDeg}
           />
         </main>
       </div>

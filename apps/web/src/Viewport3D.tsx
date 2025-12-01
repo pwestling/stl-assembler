@@ -21,6 +21,10 @@ import {
   fitFacePlaneToPoints,
 } from "./geometry/fitFacePlane";
 
+function degreesToRadians(degrees: number): number {
+  return (degrees * Math.PI) / 180;
+}
+
 interface Viewport3DProps {
   parts: Part[];
   selectedPartId: string | null;
@@ -41,6 +45,7 @@ interface Viewport3DProps {
     plane: FaceConnectorPlane;
     boundarySamples: FaceConnectorBoundarySample[];
   }) => void;
+  facePlaneMaxAngleDeg: number;
 }
 
 export interface Viewport3DHandle {
@@ -76,6 +81,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       onCreateSocketConnector,
       isAddingFaceConnector,
       onCreateFaceConnector,
+      facePlaneMaxAngleDeg,
     },
     ref,
   ) => {
@@ -542,32 +548,110 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         return;
       }
 
-      const vertexIndices: number[] = [];
-      const base = faceIndex * 3;
+      const triangleCount = indexAttr
+        ? indexAttr.count / 3
+        : positionAttr.count / 3;
 
+      const seedBase = faceIndex * 3;
+      const seedIndices: number[] = [];
       for (let i = 0; i < 3; i += 1) {
-        if (indexAttr) {
-          vertexIndices.push(indexAttr.getX(base + i));
-        } else {
-          vertexIndices.push(base + i);
-        }
+        seedIndices.push(
+          indexAttr ? indexAttr.getX(seedBase + i) : seedBase + i,
+        );
       }
+
+      const seedP0 = new THREE.Vector3(
+        positionAttr.getX(seedIndices[0]),
+        positionAttr.getY(seedIndices[0]),
+        positionAttr.getZ(seedIndices[0]),
+      );
+      const seedP1 = new THREE.Vector3(
+        positionAttr.getX(seedIndices[1]),
+        positionAttr.getY(seedIndices[1]),
+        positionAttr.getZ(seedIndices[1]),
+      );
+      const seedP2 = new THREE.Vector3(
+        positionAttr.getX(seedIndices[2]),
+        positionAttr.getY(seedIndices[2]),
+        positionAttr.getZ(seedIndices[2]),
+      );
+
+      const seedEdge1 = seedP1.clone().sub(seedP0);
+      const seedEdge2 = seedP2.clone().sub(seedP0);
+      const seedNormal = seedEdge1.clone().cross(seedEdge2);
+      if (!Number.isFinite(seedNormal.x)) {
+        return;
+      }
+      const seedLengthSq = seedNormal.lengthSq();
+      if (seedLengthSq <= 1e-12) {
+        return;
+      }
+      seedNormal.normalize();
+
+      const maxAngleRad = degreesToRadians(facePlaneMaxAngleDeg);
+      const minDot = Math.cos(maxAngleRad);
 
       const localPoints: THREE.Vector3[] = [];
       const boundarySamples: FaceConnectorBoundarySample[] = [];
 
-      for (const vertexIndex of vertexIndices) {
-        const x = positionAttr.getX(vertexIndex);
-        const y = positionAttr.getY(vertexIndex);
-        const z = positionAttr.getZ(vertexIndex);
-        localPoints.push(new THREE.Vector3(x, y, z));
-        boundarySamples.push({ x, y, z });
+      for (let triangleIndex = 0; triangleIndex < triangleCount; triangleIndex += 1) {
+        const triBase = triangleIndex * 3;
+        const i0 = indexAttr ? indexAttr.getX(triBase) : triBase;
+        const i1 = indexAttr ? indexAttr.getX(triBase + 1) : triBase + 1;
+        const i2 = indexAttr ? indexAttr.getX(triBase + 2) : triBase + 2;
+
+        const v0 = new THREE.Vector3(
+          positionAttr.getX(i0),
+          positionAttr.getY(i0),
+          positionAttr.getZ(i0),
+        );
+        const v1 = new THREE.Vector3(
+          positionAttr.getX(i1),
+          positionAttr.getY(i1),
+          positionAttr.getZ(i1),
+        );
+        const v2 = new THREE.Vector3(
+          positionAttr.getX(i2),
+          positionAttr.getY(i2),
+          positionAttr.getZ(i2),
+        );
+
+        const edge1 = v1.clone().sub(v0);
+        const edge2 = v2.clone().sub(v0);
+        const normal = edge1.clone().cross(edge2);
+        const lengthSq = normal.lengthSq();
+        if (lengthSq <= 1e-12) {
+          continue;
+        }
+        normal.normalize();
+        const dot = normal.dot(seedNormal);
+        if (!Number.isFinite(dot) || dot < minDot) {
+          continue;
+        }
+
+        localPoints.push(v0, v1, v2);
+        boundarySamples.push(
+          { x: v0.x, y: v0.y, z: v0.z },
+          { x: v1.x, y: v1.y, z: v1.z },
+          { x: v2.x, y: v2.y, z: v2.z },
+        );
       }
 
-      const samplePoints = boundarySamples.map((p) => ({
-        x: p.x,
-        y: p.y,
-        z: p.z,
+      if (localPoints.length < 3) {
+        localPoints.length = 0;
+        boundarySamples.length = 0;
+        localPoints.push(seedP0, seedP1, seedP2);
+        boundarySamples.push(
+          { x: seedP0.x, y: seedP0.y, z: seedP0.z },
+          { x: seedP1.x, y: seedP1.y, z: seedP1.z },
+          { x: seedP2.x, y: seedP2.y, z: seedP2.z },
+        );
+      }
+
+      const samplePoints = localPoints.map((point) => ({
+        x: point.x,
+        y: point.y,
+        z: point.z,
       }));
 
       const planeFit = fitFacePlaneToPoints(samplePoints);
