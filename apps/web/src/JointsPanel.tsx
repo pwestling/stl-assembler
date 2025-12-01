@@ -23,6 +23,7 @@ interface JointsPanelProps {
       twistDeg?: number;
     },
   ) => void;
+  onSnapActiveJoint: () => void;
   onDeleteJoint: (jointId: string) => void;
 }
 
@@ -35,6 +36,7 @@ export function JointsPanel({
   onCreateFaceJoint,
   onChangeJointOffset,
   onChangeFaceJointParams,
+  onSnapActiveJoint,
   onDeleteJoint,
 }: JointsPanelProps) {
   const ballConnectors: { id: string; label: string }[] = [];
@@ -78,6 +80,7 @@ export function JointsPanel({
         return;
       }
       onCreateJoint({ ballConnectorId, socketConnectorId });
+      onSnapActiveJoint();
       return;
     }
 
@@ -85,6 +88,7 @@ export function JointsPanel({
       ballConnectorId: activeBallSocketJoint.ballConnectorId,
       socketConnectorId: activeBallSocketJoint.socketConnectorId,
     });
+    onSnapActiveJoint();
   }
 
   function handleCreateFaceJointClick() {
@@ -118,6 +122,7 @@ export function JointsPanel({
       faceAConnectorId,
       faceBConnectorId,
     });
+    onSnapActiveJoint();
   }
 
   return (

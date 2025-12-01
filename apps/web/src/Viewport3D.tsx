@@ -349,11 +349,11 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
               1,
             );
             const planeMaterial = new THREE.MeshStandardMaterial({
-              color: 0x33ddaa,
+              color: 0xff8800,
               metalness: 0.0,
-              roughness: 0.4,
+              roughness: 0.35,
               transparent: true,
-              opacity: 0.35,
+              opacity: 0.6,
               side: THREE.DoubleSide,
             });
 

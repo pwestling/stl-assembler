@@ -32,6 +32,8 @@ export function App() {
     useState(false);
   const [isAddingFaceConnector, setIsAddingFaceConnector] =
     useState(false);
+  const [jointApplicationVersion, setJointApplicationVersion] =
+    useState(0);
   const viewportRef = useRef<Viewport3DHandle | null>(null);
   const partStlBuffersRef = useRef<Map<string, ArrayBuffer>>(
     new Map(),
@@ -326,6 +328,10 @@ export function App() {
     [],
   );
 
+  const handleSnapActiveJoint = useCallback(() => {
+    setJointApplicationVersion((current) => current + 1);
+  }, []);
+
   useEffect(() => {
     let isCancelled = false;
 
@@ -386,7 +392,7 @@ export function App() {
     setParts((currentParts) =>
       applyJointToParts(currentParts, activeJoint),
     );
-  }, [joints]);
+  }, [joints, jointApplicationVersion]);
 
   return (
     <div className="app-root">
@@ -482,6 +488,7 @@ export function App() {
             onCreateFaceJoint={handleCreateFaceJoint}
             onChangeJointOffset={handleChangeJointOffset}
             onChangeFaceJointParams={handleChangeFaceJointParams}
+            onSnapActiveJoint={handleSnapActiveJoint}
             onDeleteJoint={handleDeleteJoint}
           />
         </aside>
