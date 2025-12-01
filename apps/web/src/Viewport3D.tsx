@@ -348,13 +348,12 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
               1,
               1,
             );
-            const planeMaterial = new THREE.MeshStandardMaterial({
-              color: 0xff8800,
-              metalness: 0.0,
-              roughness: 0.35,
+            const planeMaterial = new THREE.MeshBasicMaterial({
+              color: 0xffff00,
               transparent: true,
-              opacity: 0.6,
+              opacity: 0.7,
               side: THREE.DoubleSide,
+              depthWrite: false,
             });
 
             const planeMesh = new THREE.Mesh(
@@ -386,7 +385,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
             planeMesh.position.copy(
               centerLocal
                 .clone()
-                .add(normalVec.clone().multiplyScalar(0.1)),
+                .add(normalVec.clone().multiplyScalar(-0.1)),
             );
             planeMesh.setRotationFromMatrix(orientation);
 
