@@ -552,6 +552,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         ? indexAttr.count / 3
         : positionAttr.count / 3;
 
+      // Seed triangle from the actual hit face.
       const seedIndices: number[] = [];
       if (hit.face) {
         seedIndices.push(hit.face.a, hit.face.b, hit.face.c);
@@ -598,7 +599,15 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       const localPoints: THREE.Vector3[] = [];
       const boundarySamples: FaceConnectorBoundarySample[] = [];
 
-      for (let triangleIndex = 0; triangleIndex < triangleCount; triangleIndex += 1) {
+      // Precompute face normals for all triangles.
+      const faceNormals: (THREE.Vector3 | null)[] = new Array(
+        triangleCount,
+      );
+      for (
+        let triangleIndex = 0;
+        triangleIndex < triangleCount;
+        triangleIndex += 1
+      ) {
         const triBase = triangleIndex * 3;
         const i0 = indexAttr ? indexAttr.getX(triBase) : triBase;
         const i1 = indexAttr ? indexAttr.getX(triBase + 1) : triBase + 1;
@@ -625,14 +634,84 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         const normal = edge1.clone().cross(edge2);
         const lengthSq = normal.lengthSq();
         if (lengthSq <= 1e-12) {
+          faceNormals[triangleIndex] = null;
+        } else {
+          normal.normalize();
+          faceNormals[triangleIndex] = normal;
+        }
+      }
+
+      // Build edge-based adjacency: triangles are neighbors if they share an edge.
+      const edgeToTriangles = new Map<string, number[]>();
+      const registerEdge = (aIndex: number, bIndex: number, tri: number) => {
+        const a = Math.min(aIndex, bIndex);
+        const b = Math.max(aIndex, bIndex);
+        const key = `${a}_${b}`;
+        let list = edgeToTriangles.get(key);
+        if (!list) {
+          list = [];
+          edgeToTriangles.set(key, list);
+        }
+        list.push(tri);
+      };
+
+      for (
+        let triangleIndex = 0;
+        triangleIndex < triangleCount;
+        triangleIndex += 1
+      ) {
+        const triBase = triangleIndex * 3;
+        const i0 = indexAttr ? indexAttr.getX(triBase) : triBase;
+        const i1 = indexAttr ? indexAttr.getX(triBase + 1) : triBase + 1;
+        const i2 = indexAttr ? indexAttr.getX(triBase + 2) : triBase + 2;
+
+        registerEdge(i0, i1, triangleIndex);
+        registerEdge(i1, i2, triangleIndex);
+        registerEdge(i2, i0, triangleIndex);
+      }
+
+      // Flood-fill from the seed triangle over adjacent faces with aligned normals.
+      const visited = new Array<boolean>(triangleCount).fill(false);
+      const stack: number[] = [faceIndex];
+      visited[faceIndex] = true;
+
+      while (stack.length > 0) {
+        const triangleIndex = stack.pop();
+        if (triangleIndex == null) {
+          break;
+        }
+
+        const normal = faceNormals[triangleIndex];
+        if (!normal) {
           continue;
         }
-        normal.normalize();
+
         const dot = normal.dot(seedNormal);
         const alignment = Math.abs(dot);
         if (!Number.isFinite(alignment) || alignment < minDot) {
           continue;
         }
+
+        const triBase = triangleIndex * 3;
+        const i0 = indexAttr ? indexAttr.getX(triBase) : triBase;
+        const i1 = indexAttr ? indexAttr.getX(triBase + 1) : triBase + 1;
+        const i2 = indexAttr ? indexAttr.getX(triBase + 2) : triBase + 2;
+
+        const v0 = new THREE.Vector3(
+          positionAttr.getX(i0),
+          positionAttr.getY(i0),
+          positionAttr.getZ(i0),
+        );
+        const v1 = new THREE.Vector3(
+          positionAttr.getX(i1),
+          positionAttr.getY(i1),
+          positionAttr.getZ(i1),
+        );
+        const v2 = new THREE.Vector3(
+          positionAttr.getX(i2),
+          positionAttr.getY(i2),
+          positionAttr.getZ(i2),
+        );
 
         localPoints.push(v0, v1, v2);
         boundarySamples.push(
@@ -640,8 +719,31 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
           { x: v1.x, y: v1.y, z: v1.z },
           { x: v2.x, y: v2.y, z: v2.z },
         );
+
+        const edges: [number, number][] = [
+          [i0, i1],
+          [i1, i2],
+          [i2, i0],
+        ];
+
+        for (const [e0, e1] of edges) {
+          const a = Math.min(e0, e1);
+          const b = Math.max(e0, e1);
+          const key = `${a}_${b}`;
+          const neighbors = edgeToTriangles.get(key);
+          if (!neighbors) {
+            continue;
+          }
+          for (const neighbor of neighbors) {
+            if (!visited[neighbor]) {
+              visited[neighbor] = true;
+              stack.push(neighbor);
+            }
+          }
+        }
       }
 
+      // Fallback: ensure we at least include the seed triangle.
       if (localPoints.length < 3) {
         localPoints.length = 0;
         boundarySamples.length = 0;
