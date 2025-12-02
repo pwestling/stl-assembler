@@ -192,3 +192,18 @@
   - ADR: `ai_records/coincident-face-connectors/ADR.md`
   - TESTING: `ai_records/coincident-face-connectors/TESTING.md`
   - COMMITS: `ai_records/coincident-face-connectors/COMMITS.md`
+
+## add-joint-selection-ui
+
+- **Description**: Add a connector-centric joint selection UI, explicit snap controls, and connector-based rotation pivots (including face connectors).
+- **Date**: 2025-12-02
+- **Summary**:
+  - Extended the parts sidebar so that when a part is selected, each connector lists all joints attached to it, with clickable entries that select the active joint and its connector.
+  - Introduced an explicit `activeJointId` state (persisted with projects) and wired the joints panel to drive joint offset/slide/twist controls from the active joint.
+  - Changed joint application so snapping only occurs when a snap button is clicked, gating `applyJointToParts` on a joint-application version counter rather than any joint state change.
+  - Generalized part rotation to pivot around the selected connector (ball, socket, or face) by keeping its world-space position fixed, and added a harness test for the face-connector pivot case.
+- **Files**:
+  - PLAN: `ai_records/add-joint-selection-ui/PLAN.md`
+  - ADR: `ai_records/add-joint-selection-ui/ADR.md`
+  - TESTING: `ai_records/add-joint-selection-ui/TESTING.md`
+  - COMMITS: `ai_records/add-joint-selection-ui/COMMITS.md`

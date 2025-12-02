@@ -26,6 +26,7 @@ export function App() {
   const [selectedConnectorId, setSelectedConnectorId] =
     useState<string | null>(null);
   const [joints, setJoints] = useState<Joint[]>([]);
+  const [activeJointId, setActiveJointId] = useState<string | null>(null);
   const [isAddingBallConnector, setIsAddingBallConnector] =
     useState(false);
   const [isAddingSocketConnector, setIsAddingSocketConnector] =
@@ -255,23 +256,25 @@ export function App() {
     (options: { ballConnectorId: string; socketConnectorId: string }) => {
       console.log('Creating/updating ball-socket joint:', options);
       setJoints((current) => {
-        const nextJoint: Joint = {
-          id: createJointId(),
-          type: "ball-socket",
-          ballConnectorId: options.ballConnectorId,
-          socketConnectorId: options.socketConnectorId,
-          offset: 0,
-          twistDeg: 0,
-        };
-        if (current.length === 0) {
-          console.log('Created new ball-socket joint:', nextJoint);
-          return [nextJoint];
-        }
         const [firstJoint] = current;
-        if (firstJoint.type !== "ball-socket") {
-          console.log('Replaced existing non-ball-socket joint with new ball-socket joint');
+
+        if (!firstJoint || firstJoint.type !== "ball-socket") {
+          const nextJoint: Joint = {
+            id: createJointId(),
+            type: "ball-socket",
+            ballConnectorId: options.ballConnectorId,
+            socketConnectorId: options.socketConnectorId,
+            offset: 0,
+            twistDeg: 0,
+          };
+          console.log('Created new ball-socket joint:', nextJoint);
+          setActiveJointId(nextJoint.id);
+          if (!firstJoint) {
+            return [nextJoint];
+          }
           return [nextJoint, ...current.slice(1)];
         }
+
         const updatedFirst: Joint = {
           ...firstJoint,
           ballConnectorId: options.ballConnectorId,
@@ -280,10 +283,11 @@ export function App() {
           twistDeg: 0,
         };
         console.log('Updated existing ball-socket joint:', updatedFirst);
+        setActiveJointId(updatedFirst.id);
         return [updatedFirst, ...current.slice(1)];
       });
     },
-    [],
+    [setActiveJointId],
   );
 
   const handleChangeJointOffset = useCallback(
@@ -298,42 +302,51 @@ export function App() {
   );
 
   const handleDeleteJoint = useCallback((jointId: string) => {
-    setJoints((current) => current.filter((joint) => joint.id !== jointId));
+    setJoints((current) => {
+      const next = current.filter((joint) => joint.id !== jointId);
+      setActiveJointId((currentActiveId) =>
+        currentActiveId === jointId ? (next[0]?.id ?? null) : currentActiveId,
+      );
+      return next;
+    });
   }, []);
 
   const handleCreateFaceJoint = useCallback(
     (options: { faceAConnectorId: string; faceBConnectorId: string }) => {
       console.log('Creating/updating face-face joint:', options);
       setJoints((current) => {
-        const nextJoint: Joint = {
-          id: createJointId(),
-          type: "face-face",
-          faceAConnectorId: options.faceAConnectorId,
-          faceBConnectorId: options.faceBConnectorId,
-          offset: 0,
-          slideX: 0,
-          slideY: 0,
-          twistDeg: 0,
-        };
-        if (current.length === 0) {
-          console.log('Created new face-face joint:', nextJoint);
-          return [nextJoint];
-        }
         const [firstJoint] = current;
-        if (firstJoint.type !== "face-face") {
-          console.log('Replaced existing non-face-face joint with new face-face joint');
+
+        if (!firstJoint || firstJoint.type !== "face-face") {
+          const nextJoint: Joint = {
+            id: createJointId(),
+            type: "face-face",
+            faceAConnectorId: options.faceAConnectorId,
+            faceBConnectorId: options.faceBConnectorId,
+            offset: 0,
+            slideX: 0,
+            slideY: 0,
+            twistDeg: 0,
+          };
+          console.log('Created new face-face joint:', nextJoint);
+          setActiveJointId(nextJoint.id);
+          if (!firstJoint) {
+            return [nextJoint];
+          }
           return [nextJoint, ...current.slice(1)];
         }
+
         const updatedFirst: Joint = {
           ...firstJoint,
           faceAConnectorId: options.faceAConnectorId,
           faceBConnectorId: options.faceBConnectorId,
         };
         console.log('Updated existing face-face joint:', updatedFirst);
+        setActiveJointId(updatedFirst.id);
         return [updatedFirst, ...current.slice(1)];
       });
     },
-    [],
+    [setActiveJointId],
   );
 
   const handleChangeFaceJointParams = useCallback(
@@ -380,6 +393,7 @@ export function App() {
       joints: [],
       selectedPartId: null,
       selectedConnectorId: null,
+      activeJointId: null,
     };
 
     partStlBuffersRef.current = emptyBuffers;
@@ -387,6 +401,7 @@ export function App() {
     setJoints(emptyState.joints);
     setSelectedPartId(emptyState.selectedPartId);
     setSelectedConnectorId(emptyState.selectedConnectorId);
+    setActiveJointId(emptyState.activeJointId);
 
     void saveProjectSnapshot({
       state: emptyState,
@@ -408,6 +423,7 @@ export function App() {
         setJoints(loaded.joints);
         setSelectedPartId(loaded.selectedPartId);
         setSelectedConnectorId(loaded.selectedConnectorId);
+        setActiveJointId(loaded.activeJointId);
       } catch (error) {
         // eslint-disable-next-line no-console
         console.error("Failed to load persisted project", error);
@@ -427,6 +443,7 @@ export function App() {
       joints,
       selectedPartId,
       selectedConnectorId,
+      activeJointId,
     };
 
     const timeoutId = window.setTimeout(() => {
@@ -439,29 +456,35 @@ export function App() {
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [parts, joints, selectedPartId, selectedConnectorId]);
+  }, [parts, joints, selectedPartId, selectedConnectorId, activeJointId]);
 
   useEffect(() => {
-    if (joints.length === 0) {
-      console.log('No joints to apply');
+    if (jointApplicationVersion === 0) {
       return;
     }
 
-    const [activeJoint] = joints;
+    if (!activeJointId) {
+      console.log('No active joint id set, skipping joint application');
+      return;
+    }
+
+    const activeJoint = joints.find((joint) => joint.id === activeJointId);
     if (!activeJoint) {
-      console.log('No active joint found');
+      console.log('Active joint id does not match any joint, skipping joint application', {
+        activeJointId,
+      });
       return;
     }
 
     console.log('Applying joint due to version change:', {
       jointApplicationVersion,
-      activeJoint
+      activeJoint,
     });
 
     setParts((currentParts) =>
       applyJointToParts(currentParts, activeJoint),
     );
-  }, [joints, jointApplicationVersion]);
+  }, [jointApplicationVersion]);
 
   return (
     <div className="app-root">
@@ -552,11 +575,14 @@ export function App() {
         <aside className="app-sidebar">
           <PartsPanel
             parts={parts}
+            joints={joints}
             selectedPartId={selectedPartId}
             onSelectPart={handleSelectPart}
             onChangePartTransform={handleChangePartTransform}
             selectedConnectorId={selectedConnectorId}
             onSelectConnector={setSelectedConnectorId}
+            activeJointId={activeJointId}
+            onSelectJoint={setActiveJointId}
             onDeleteConnector={(partId, connectorId) => {
               setParts((current) =>
                 current.map((part) => {
@@ -578,7 +604,9 @@ export function App() {
             parts={parts}
             joints={joints}
             selectedConnectorId={selectedConnectorId}
+            activeJointId={activeJointId}
             onSelectConnector={setSelectedConnectorId}
+            onSelectJoint={setActiveJointId}
             onCreateJoint={handleCreateJoint}
             onCreateFaceJoint={handleCreateFaceJoint}
             onChangeJointOffset={handleChangeJointOffset}

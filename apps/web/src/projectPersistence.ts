@@ -17,6 +17,7 @@ export interface ProjectState {
   joints: Joint[];
   selectedPartId: string | null;
   selectedConnectorId: string | null;
+  activeJointId: string | null;
 }
 
 interface SnapshotPart {
@@ -63,6 +64,11 @@ interface ProjectSnapshot {
   joints: SnapshotJoint[];
   selectedPartId: string | null;
   selectedConnectorId: string | null;
+  /**
+   * ID of the currently active joint, if any.
+   * Optional for backward compatibility with older snapshots.
+   */
+  activeJointId?: string | null;
 }
 
 export interface ProjectSaveContext {
@@ -75,6 +81,7 @@ export interface LoadedProject {
   joints: Joint[];
   selectedPartId: string | null;
   selectedConnectorId: string | null;
+  activeJointId: string | null;
   partStlBuffers: Map<string, ArrayBuffer>;
 }
 
@@ -142,6 +149,7 @@ export function serializeProject(
     joints,
     selectedPartId: state.selectedPartId,
     selectedConnectorId: state.selectedConnectorId,
+    activeJointId: state.activeJointId,
   };
 }
 
@@ -230,6 +238,10 @@ export function deserializeProject(
     joints,
     selectedPartId: snapshot.selectedPartId,
     selectedConnectorId: snapshot.selectedConnectorId,
+    activeJointId:
+      snapshot.activeJointId === undefined
+        ? null
+        : snapshot.activeJointId,
     partStlBuffers: partBuffers,
   };
 }

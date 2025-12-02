@@ -328,6 +328,40 @@ body,
   text-decoration: underline;
 }
 
+.part-connectors-joints-list {
+  list-style: none;
+  margin: 0.15rem 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.part-connectors-joints-list-item {
+  margin: 0;
+}
+
+.part-connectors-joint-button {
+  width: 100%;
+  text-align: left;
+  padding: 0.2rem 0.3rem;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background-color: #f3f3f3;
+  font-size: 0.75rem;
+  color: #333;
+  cursor: pointer;
+}
+
+.part-connectors-joint-button:hover {
+  background-color: #e5e5e5;
+}
+
+.part-connectors-joint-button-active {
+  border-color: #3f82ff;
+  background-color: #e2edff;
+}
+
 .joints-panel-root {
   margin-top: 0.75rem;
   padding-top: 0.5rem;

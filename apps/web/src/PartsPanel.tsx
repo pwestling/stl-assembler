@@ -1,22 +1,28 @@
-import type { Part, PartTransformUpdate } from "./parts";
+import type { Joint, Part, PartTransformUpdate } from "./parts";
 
 interface PartsPanelProps {
   parts: Part[];
+  joints: Joint[];
   selectedPartId: string | null;
   onSelectPart: (partId: string) => void;
   onChangePartTransform: (partId: string, update: PartTransformUpdate) => void;
   selectedConnectorId: string | null;
   onSelectConnector: (connectorId: string | null) => void;
+  activeJointId: string | null;
+  onSelectJoint: (jointId: string | null) => void;
   onDeleteConnector: (partId: string, connectorId: string) => void;
 }
 
 export function PartsPanel({
   parts,
+  joints,
   selectedPartId,
   onSelectPart,
   onChangePartTransform,
   selectedConnectorId,
   onSelectConnector,
+  activeJointId,
+  onSelectJoint,
   onDeleteConnector,
 }: PartsPanelProps) {
   const hasParts = parts.length > 0;
@@ -49,6 +55,42 @@ export function PartsPanel({
         position: { z: nextValue },
       });
     }
+  }
+
+  function getConnectorLabel(allParts: Part[], connectorId: string): string {
+    for (const part of allParts) {
+      if (!part.connectors) {
+        continue;
+      }
+      const found = part.connectors.find(
+        (connector) => connector.id === connectorId,
+      );
+      if (found) {
+        return `${part.name}: ${found.label}`;
+      }
+    }
+    return connectorId;
+  }
+
+  function formatJointLabel(
+    joint: Joint,
+    connectorId: string,
+  ): string {
+    if (joint.type === "ball-socket") {
+      const otherConnectorId =
+        joint.ballConnectorId === connectorId
+          ? joint.socketConnectorId
+          : joint.ballConnectorId;
+      const otherLabel = getConnectorLabel(parts, otherConnectorId);
+      return `Ball–socket → ${otherLabel}`;
+    }
+
+    const otherConnectorId =
+      joint.faceAConnectorId === connectorId
+        ? joint.faceBConnectorId
+        : joint.faceAConnectorId;
+    const otherLabel = getConnectorLabel(parts, otherConnectorId);
+    return `Face–face → ${otherLabel}`;
   }
 
   function handleRotationChange(
@@ -206,6 +248,18 @@ export function PartsPanel({
                   {selectedPart.connectors.map((connector) => {
                     const isConnectorSelected =
                       connector.id === selectedConnectorId;
+                    const connectorJoints = joints.filter((joint) => {
+                      if (joint.type === "ball-socket") {
+                        return (
+                          joint.ballConnectorId === connector.id ||
+                          joint.socketConnectorId === connector.id
+                        );
+                      }
+                      return (
+                        joint.faceAConnectorId === connector.id ||
+                        joint.faceBConnectorId === connector.id
+                      );
+                    });
                     return (
                       <li
                         key={connector.id}
@@ -240,6 +294,42 @@ export function PartsPanel({
                             Remove
                           </button>
                         </div>
+                        {connectorJoints.length > 0 && (
+                          <ul className="part-connectors-joints-list">
+                            {connectorJoints.map((joint) => {
+                              const isActive = joint.id === activeJointId;
+                              return (
+                                <li
+                                  key={joint.id}
+                                  className="part-connectors-joints-list-item"
+                                >
+                                  <button
+                                    type="button"
+                                    className={
+                                      isActive
+                                        ? "part-connectors-joint-button part-connectors-joint-button-active"
+                                        : "part-connectors-joint-button"
+                                    }
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      if (isActive) {
+                                        onSelectJoint(null);
+                                      } else {
+                                        onSelectJoint(joint.id);
+                                        onSelectConnector(connector.id);
+                                      }
+                                    }}
+                                  >
+                                    {formatJointLabel(
+                                      joint,
+                                      connector.id,
+                                    )}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                       </li>
                     );
                   })}

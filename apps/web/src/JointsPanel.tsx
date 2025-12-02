@@ -4,7 +4,9 @@ interface JointsPanelProps {
   parts: Part[];
   joints: Joint[];
   selectedConnectorId: string | null;
+  activeJointId: string | null;
   onSelectConnector: (connectorId: string | null) => void;
+  onSelectJoint: (jointId: string | null) => void;
   onCreateJoint: (options: {
     ballConnectorId: string;
     socketConnectorId: string;
@@ -31,7 +33,9 @@ export function JointsPanel({
   parts,
   joints,
   selectedConnectorId,
+  activeJointId,
   onSelectConnector,
+  onSelectJoint,
   onCreateJoint,
   onCreateFaceJoint,
   onChangeJointOffset,
@@ -59,10 +63,17 @@ export function JointsPanel({
     }
   }
 
+  const activeJoint =
+    joints.find((joint) => joint.id === activeJointId) ?? null;
+
   const activeBallSocketJoint =
-    joints.find((joint) => joint.type === "ball-socket") ?? null;
+    (activeJoint && activeJoint.type === "ball-socket"
+      ? activeJoint
+      : joints.find((joint) => joint.type === "ball-socket") ?? null);
   const activeFaceJoint =
-    joints.find((joint) => joint.type === "face-face") ?? null;
+    (activeJoint && activeJoint.type === "face-face"
+      ? activeJoint
+      : joints.find((joint) => joint.type === "face-face") ?? null);
 
   const hasBallConnectors =
     ballConnectors.length > 0 && socketConnectors.length > 0;

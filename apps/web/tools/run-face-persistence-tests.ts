@@ -150,6 +150,7 @@ function run() {
     joints: [faceJoint],
     selectedPartId: part1.id,
     selectedConnectorId: "face-a",
+    activeJointId: faceJoint.id,
   };
 
   const partStlBuffers = new Map<string, ArrayBuffer>([
@@ -217,4 +218,3 @@ function run() {
 }
 
 run();
-

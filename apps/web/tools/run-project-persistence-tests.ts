@@ -96,6 +96,7 @@ function run() {
     joints: [joint],
     selectedPartId: part.id,
     selectedConnectorId: "connector-1",
+    activeJointId: joint.id,
   };
 
   const partStlBuffers = new Map<string, ArrayBuffer>([
@@ -184,6 +185,12 @@ function run() {
   ) {
     throw new Error(
       "Selected connector ID was not preserved during round-trip.",
+    );
+  }
+
+  if (loadedProject.activeJointId !== state.activeJointId) {
+    throw new Error(
+      "Active joint ID was not preserved during round-trip.",
     );
   }
 

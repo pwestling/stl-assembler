@@ -8,11 +8,31 @@ import * as THREE from "three";
 function createBallConnector(id: string, center: { x: number; y: number; z: number }): Connector {
   return {
     id,
+    partId: "part-1",
+    label: `Ball ${id}`,
     type: "ball",
     sphere: {
       center,
       radius: 5,
     },
+  };
+}
+
+function createFaceConnector(
+  id: string,
+  point: { x: number; y: number; z: number },
+  normal: { x: number; y: number; z: number },
+): Connector {
+  return {
+    id,
+    partId: "part-1",
+    type: "face",
+    label: `Face ${id}`,
+    plane: {
+      point,
+      normal,
+    },
+    boundarySamples: [],
   };
 }
 
@@ -210,6 +230,39 @@ console.log("Testing transform utilities...\n");
   console.log(`  Expected rotation: (30, 45, 0)`);
   console.log(`  Actual rotation: (${result.rotation.x}, ${result.rotation.y}, ${result.rotation.z})`);
   console.log(`  Pass: ${vectorsEqual(result.position, { x: 5, y: 10, z: 15 }) && result.rotation.x === 30 && result.rotation.y === 45}\n`);
+}
+
+// Test 9: Rotation around selected face connector pivot
+{
+  const face = createFaceConnector(
+    "face-1",
+    { x: 5, y: 0, z: 0 },
+    { x: 0, y: 1, z: 0 },
+  );
+  const part = createPart(
+    "part-1",
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 0 },
+    [face],
+  );
+
+  const result = applyPartTransform(
+    part,
+    { rotation: { y: 90 } },
+    "face-1",
+  );
+
+  console.log("Test 9: Rotation around selected face connector pivot");
+  console.log(`  Face center starts at world position (5,0,0)`);
+  console.log(`  After 90° Y rotation, face local point becomes (0,0,-5)`);
+  console.log(`  To keep world position fixed, part must move to (5,0,5)`);
+  console.log(`  Expected position: (5, 0, 5)`);
+  console.log(
+    `  Actual position: (${result.position.x}, ${result.position.y}, ${result.position.z})`,
+  );
+  console.log(
+    `  Pass: ${vectorsEqual(result.position, { x: 5, y: 0, z: 5 })}\n`,
+  );
 }
 
 console.log("All transform utilities tests completed!");

@@ -6,11 +6,15 @@ function degreesToRadians(degrees: number): number {
 }
 
 /**
- * Finds the appropriate ball connector to use as a rotation pivot.
- * Prioritizes the selected connector if it's a ball on the part,
- * otherwise returns the first ball connector.
+ * Finds the appropriate connector to use as a rotation pivot.
+ *
+ * Priority:
+ * - If the selected connector exists on this part, use it (any type).
+ * - Otherwise, use the first ball connector (if present).
+ * - Otherwise, use the first face connector (if present).
+ * - Otherwise, fall back to the first connector on the part.
  */
-function findPivotBallConnector(
+function findPivotConnector(
   part: Part,
   selectedConnectorId: string | null,
 ): Connector | null {
@@ -19,26 +23,28 @@ function findPivotBallConnector(
     return null;
   }
 
-  const ballConnectors = connectors.filter(
-    (connector) => connector.type === "ball",
-  );
-
-  if (ballConnectors.length === 0) {
-    return null;
-  }
-
-  // Use selected ball if available
+  // Prefer an explicitly selected connector on this part.
   if (selectedConnectorId) {
-    const selectedBall = ballConnectors.find(
+    const selected = connectors.find(
       (connector) => connector.id === selectedConnectorId,
     );
-    if (selectedBall) {
-      return selectedBall;
+    if (selected) {
+      return selected;
     }
   }
 
-  // Otherwise use first ball
-  return ballConnectors[0];
+  // Fallbacks when no connector is explicitly selected.
+  const ball = connectors.find((connector) => connector.type === "ball");
+  if (ball) {
+    return ball;
+  }
+
+  const face = connectors.find((connector) => connector.type === "face");
+  if (face) {
+    return face;
+  }
+
+  return connectors[0] ?? null;
 }
 
 /**
@@ -111,7 +117,7 @@ export function calculatePivotRotation(
 
 /**
  * Applies a transform update to a part, handling special logic for
- * rotation around ball connector pivots.
+ * rotation around connector pivots.
  */
 export function applyPartTransform(
   part: Part,
@@ -142,11 +148,11 @@ export function applyPartTransform(
     };
   }
 
-  // Check for ball connector to use as pivot
-  const pivotBall = findPivotBallConnector(part, selectedConnectorId);
-  if (!pivotBall) {
-    // No ball connector, rotate around origin
-    console.log('No ball connector found for pivot, rotating around origin');
+  // Check for connector to use as pivot
+  const pivotConnector = findPivotConnector(part, selectedConnectorId);
+  if (!pivotConnector) {
+    // No connector, rotate around origin
+    console.log('No connector found for pivot, rotating around origin');
     return {
       ...part,
       position: nextPosition,
@@ -154,12 +160,28 @@ export function applyPartTransform(
     };
   }
 
-  // Calculate pivot rotation
-  const pivotLocal = new THREE.Vector3(
-    pivotBall.sphere.center.x,
-    pivotBall.sphere.center.y,
-    pivotBall.sphere.center.z,
-  );
+  // Calculate pivot rotation. For face connectors we use the plane point as
+  // the pivot; for ball/socket connectors we use their centers.
+  let pivotLocal: THREE.Vector3;
+  if (pivotConnector.type === "ball") {
+    pivotLocal = new THREE.Vector3(
+      pivotConnector.sphere.center.x,
+      pivotConnector.sphere.center.y,
+      pivotConnector.sphere.center.z,
+    );
+  } else if (pivotConnector.type === "socket") {
+    pivotLocal = new THREE.Vector3(
+      pivotConnector.socket.center.x,
+      pivotConnector.socket.center.y,
+      pivotConnector.socket.center.z,
+    );
+  } else {
+    pivotLocal = new THREE.Vector3(
+      pivotConnector.plane.point.x,
+      pivotConnector.plane.point.y,
+      pivotConnector.plane.point.z,
+    );
+  }
 
   const adjustedPosition = calculatePivotRotation(
     pivotLocal,
@@ -170,7 +192,7 @@ export function applyPartTransform(
 
   console.log('Transform with pivot:', {
     partId: part.id,
-    pivotBallId: pivotBall.id,
+    pivotConnectorId: pivotConnector.id,
     pivotLocal,
     adjustedPosition
   });
