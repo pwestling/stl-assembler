@@ -238,3 +238,18 @@
   - ADR: `ai_records/propagate-connected-part-transforms/ADR.md`
   - TESTING: `ai_records/propagate-connected-part-transforms/TESTING.md`
   - COMMITS: `ai_records/propagate-connected-part-transforms/COMMITS.md`
+
+## fix-face-joint-rotation
+
+- **Description**: Fix face–face joint snapping so it correctly accounts for the rotation of the reference (non-moving) part.
+- **Date**: 2025-12-02
+- **Summary**:
+  - Extended the face joint harness to cover scenarios where the reference part has a non-zero rotation and confirmed the prior misalignment.
+  - Updated `applyFaceFaceJoint` to compute the moving part's rotation from a world-space target basis and a local face basis using a rotation matrix, avoiding an incorrect quaternion conversion.
+  - Ensured the moving face's plane and normal align correctly with the reference face's world-space plane for both unrotated and rotated reference parts.
+  - Re-ran transform propagation harnesses to confirm the new face joint math works correctly when snaps are wrapped in propagation.
+- **Files**:
+  - PLAN: `ai_records/fix-face-joint-rotation/PLAN.md`
+  - ADR: `ai_records/fix-face-joint-rotation/ADR.md`
+  - TESTING: `ai_records/fix-face-joint-rotation/TESTING.md`
+  - COMMITS: `ai_records/fix-face-joint-rotation/COMMITS.md`

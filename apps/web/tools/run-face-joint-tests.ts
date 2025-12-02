@@ -47,7 +47,7 @@ function computeWorldPlane(
 function run() {
   const geometry = new THREE.BufferGeometry();
 
-  const faceA: FaceConnector = {
+  const baseFaceA: FaceConnector = {
     id: "face-a",
     partId: "part-a",
     type: "face",
@@ -64,7 +64,7 @@ function run() {
     ],
   };
 
-  const faceB: FaceConnector = {
+  const baseFaceB: FaceConnector = {
     id: "face-b",
     partId: "part-b",
     type: "face",
@@ -81,89 +81,117 @@ function run() {
     ],
   };
 
-  const partA: Part = {
-    id: "part-a",
-    name: "Part A",
-    geometry,
-    triangleCount: 0,
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    connectors: [faceA],
-  };
+  function runSingleTest(
+    label: string,
+    partARotation: { x: number; y: number; z: number },
+  ) {
+    const faceA: FaceConnector = { ...baseFaceA };
+    const faceB: FaceConnector = { ...baseFaceB };
 
-  const partB: Part = {
-    id: "part-b",
-    name: "Part B",
-    geometry,
-    triangleCount: 0,
-    position: { x: 0, y: 0, z: 5 },
-    rotation: { x: 0, y: 0, z: 0 },
-    connectors: [faceB],
-  };
+    const partA: Part = {
+      id: "part-a",
+      name: "Part A",
+      geometry,
+      triangleCount: 0,
+      position: { x: 0, y: 0, z: 0 },
+      rotation: partARotation,
+      connectors: [faceA],
+    };
 
-  const joint: Joint = {
-    id: "joint-1",
-    type: "face-face",
-    faceAConnectorId: "face-a",
-    faceBConnectorId: "face-b",
-    offset: 0,
-    slideX: 0,
-    slideY: 0,
-    twistDeg: 0,
-  };
+    const partB: Part = {
+      id: "part-b",
+      name: "Part B",
+      geometry,
+      triangleCount: 0,
+      position: { x: 0, y: 0, z: 5 },
+      rotation: { x: 0, y: 0, z: 0 },
+      connectors: [faceB],
+    };
 
-  const snappedParts = applyJointToParts([partA, partB], joint);
+    const joint: Joint = {
+      id: "joint-1",
+      type: "face-face",
+      faceAConnectorId: "face-a",
+      faceBConnectorId: "face-b",
+      offset: 0,
+      slideX: 0,
+      slideY: 0,
+      twistDeg: 0,
+    };
 
-  const snappedA = snappedParts.find((part) => part.id === "part-a");
-  const snappedB = snappedParts.find((part) => part.id === "part-b");
+    const snappedParts = applyJointToParts([partA, partB], joint);
 
-  if (!snappedA || !snappedB) {
-    throw new Error("Failed to locate parts after applying face joint.");
+    const snappedA = snappedParts.find((part) => part.id === "part-a");
+    const snappedB = snappedParts.find((part) => part.id === "part-b");
+
+    if (!snappedA || !snappedB) {
+      throw new Error(
+        `[${label}] Failed to locate parts after applying face joint.`,
+      );
+    }
+
+    if (!snappedA.connectors || !snappedB.connectors) {
+      throw new Error(
+        `[${label}] Parts are missing connectors after snapping.`,
+      );
+    }
+
+    const snappedFaceA = snappedA
+      .connectors!.find(
+        (connector) =>
+          connector.type === "face" && connector.id === "face-a",
+      ) as FaceConnector | undefined;
+    const snappedFaceB = snappedB
+      .connectors!.find(
+        (connector) =>
+          connector.type === "face" && connector.id === "face-b",
+      ) as FaceConnector | undefined;
+
+    if (!snappedFaceA || !snappedFaceB) {
+      throw new Error(
+        `[${label}] Failed to locate face connectors after snapping.`,
+      );
+    }
+
+    const planeAWorld = computeWorldPlane(snappedA, snappedFaceA);
+    const planeBWorld = computeWorldPlane(snappedB, snappedFaceB);
+
+    // eslint-disable-next-line no-console
+    console.log(`[${label}] plane A normal:`, planeAWorld.normal);
+    // eslint-disable-next-line no-console
+    console.log(`[${label}] plane B normal:`, planeBWorld.normal);
+
+    const normalDot = planeAWorld.normal.dot(planeBWorld.normal);
+    const alignment = Math.abs(normalDot);
+    const maxNormalError = 1e-4;
+
+    if (
+      !Number.isFinite(alignment) ||
+      Math.abs(alignment - 1) > maxNormalError
+    ) {
+      throw new Error(
+        `[${label}] Face normals not aligned after snapping: |dot|=${alignment} (expected 1)`,
+      );
+    }
+
+    const distance = planeAWorld.point.distanceTo(planeBWorld.point);
+    const maxDistanceError = 1e-4;
+
+    if (!Number.isFinite(distance) || distance > maxDistanceError) {
+      throw new Error(
+        `[${label}] Face planes are not coincident after snapping: distance=${distance} (max ${maxDistanceError})`,
+      );
+    }
+
+    // eslint-disable-next-line no-console
+    console.log(`[${label}] Face joint test passed.`);
   }
 
-  if (!snappedA.connectors || !snappedB.connectors) {
-    throw new Error("Parts are missing connectors after snapping.");
-  }
+  // Baseline: no rotation on reference part.
+  runSingleTest("baseline-no-rotation", { x: 0, y: 0, z: 0 });
 
-  const snappedFaceA = snappedA
-    .connectors!.find(
-      (connector) =>
-        connector.type === "face" && connector.id === "face-a",
-    ) as FaceConnector | undefined;
-  const snappedFaceB = snappedB
-    .connectors!.find(
-      (connector) =>
-        connector.type === "face" && connector.id === "face-b",
-    ) as FaceConnector | undefined;
-
-  if (!snappedFaceA || !snappedFaceB) {
-    throw new Error("Failed to locate face connectors after snapping.");
-  }
-
-  const planeAWorld = computeWorldPlane(snappedA, snappedFaceA);
-  const planeBWorld = computeWorldPlane(snappedB, snappedFaceB);
-
-  const normalDot = planeAWorld.normal.dot(planeBWorld.normal);
-  const alignment = Math.abs(normalDot);
-  const maxNormalError = 1e-4;
-
-  if (!Number.isFinite(alignment) || Math.abs(alignment - 1) > maxNormalError) {
-    throw new Error(
-      `Face normals not aligned after snapping: |dot|=${alignment} (expected 1)`,
-    );
-  }
-
-  const distance = planeAWorld.point.distanceTo(planeBWorld.point);
-  const maxDistanceError = 1e-4;
-
-  if (!Number.isFinite(distance) || distance > maxDistanceError) {
-    throw new Error(
-      `Face planes are not coincident after snapping: distance=${distance} (max ${maxDistanceError})`,
-    );
-  }
-
-  // eslint-disable-next-line no-console
-  console.log("Face joint tests passed.");
+  // Rotated reference part: ensure we still snap correctly.
+  runSingleTest("rotated-reference-part", { x: 0, y: 30, z: 0 });
 }
 
 run();

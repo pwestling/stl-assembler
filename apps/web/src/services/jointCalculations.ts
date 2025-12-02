@@ -242,6 +242,8 @@ function applyFaceFaceJoint(
   console.log('Found face-face connectors:', {
     partAId: partA.id,
     partBId: partB.id,
+    partARotation: partA.rotation,
+    partBRotation: partB.rotation,
     faceANormal: faceA.plane.normal,
     faceBNormal: faceB.plane.normal
   });
@@ -364,10 +366,6 @@ function applyFaceFaceJoint(
     .clone()
     .multiply(localBasisMatrixBInv);
 
-  const rotationQuat = new THREE.Quaternion().setFromRotationMatrix(
-    rotationMatrix,
-  );
-
   const pointBLocal = new THREE.Vector3(
     faceB.plane.point.x,
     faceB.plane.point.y,
@@ -376,7 +374,7 @@ function applyFaceFaceJoint(
 
   const pointBWorldAfterRotation = pointBLocal
     .clone()
-    .applyQuaternion(rotationQuat);
+    .applyMatrix4(rotationMatrix);
 
   const offsetAlongNormal = joint.offset;
   const slideX = joint.slideX;
@@ -392,8 +390,8 @@ function applyFaceFaceJoint(
 
   const newPositionVec = targetAnchorWorld.sub(pointBWorldAfterRotation);
 
-  const eulerBNew = new THREE.Euler().setFromQuaternion(
-    rotationQuat,
+  const eulerBNew = new THREE.Euler().setFromRotationMatrix(
+    rotationMatrix,
     "XYZ",
   );
 
