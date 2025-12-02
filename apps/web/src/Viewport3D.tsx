@@ -543,10 +543,12 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
     }
 
     if (isAddingFaceConnector) {
+      console.log('Face connector click detected');
       const hitObject = hit.object as THREE.Mesh;
       const geometry = hitObject.geometry;
 
       if (!(geometry instanceof THREE.BufferGeometry)) {
+        console.error('Hit object geometry is not BufferGeometry');
         return;
       }
 
@@ -556,8 +558,15 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         typeof hit.faceIndex === "number" ? hit.faceIndex : null;
 
       if (!positionAttr || faceIndex == null) {
+        console.error('Missing position attribute or face index');
         return;
       }
+      
+      console.log('Face hit detected:', {
+        faceIndex,
+        hitPoint: hit.point,
+        partId: selectedPartId
+      });
 
       const triangleCount = indexAttr
         ? indexAttr.count / 3
@@ -596,16 +605,29 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       const seedEdge2 = seedP2.clone().sub(seedP0);
       const seedNormal = seedEdge1.clone().cross(seedEdge2);
       if (!Number.isFinite(seedNormal.x)) {
+        console.error('Invalid seed normal (NaN/Infinity)');
         return;
       }
       const seedLengthSq = seedNormal.lengthSq();
       if (seedLengthSq <= 1e-12) {
+        console.error('Degenerate seed triangle (zero area)');
         return;
       }
       seedNormal.normalize();
+      
+      console.log('Seed triangle:', {
+        indices: seedIndices,
+        normal: seedNormal,
+        maxAngleDeg: facePlaneMaxAngleDeg
+      });
 
       const maxAngleRad = degreesToRadians(facePlaneMaxAngleDeg);
       const minDot = Math.cos(maxAngleRad);
+      console.log('Angle tolerance:', {
+        maxAngleDeg: facePlaneMaxAngleDeg,
+        maxAngleRad,
+        minDot
+      });
 
       const localPoints: THREE.Vector3[] = [];
       const boundarySamples: FaceConnectorBoundarySample[] = [];
@@ -655,6 +677,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       // Build edge-based adjacency: triangles are neighbors if they share an edge.
       // Use vertex positions (not indices) so we still find neighbors even when
       // the STL loader has duplicated vertices along shared edges.
+      console.log('Building edge-based adjacency map...');
       const edgeToTriangles = new Map<string, number[]>();
       const registerEdge = (aIndex: number, bIndex: number, tri: number) => {
         const ax = positionAttr.getX(aIndex);
@@ -693,26 +716,33 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       }
 
       // Flood-fill from the seed triangle over adjacent faces with aligned normals.
+      console.log(`Starting flood-fill from triangle ${faceIndex} (${triangleCount} total triangles)`);
       const visited = new Array<boolean>(triangleCount).fill(false);
       const stack: number[] = [faceIndex];
       visited[faceIndex] = true;
+      let processedCount = 0;
+      let acceptedCount = 0;
 
       while (stack.length > 0) {
         const triangleIndex = stack.pop();
         if (triangleIndex == null) {
           break;
         }
+        processedCount++;
 
         const normal = faceNormals[triangleIndex];
         if (!normal) {
+          console.log(`Triangle ${triangleIndex} has degenerate normal, skipping`);
           continue;
         }
 
         const dot = normal.dot(seedNormal);
         const alignment = Math.abs(dot);
         if (!Number.isFinite(alignment) || alignment < minDot) {
+          console.log(`Triangle ${triangleIndex} rejected: alignment ${alignment} < minDot ${minDot}`);
           continue;
         }
+        acceptedCount++;
 
         const triBase = triangleIndex * 3;
         const i0 = indexAttr ? indexAttr.getX(triBase) : triBase;
@@ -749,13 +779,23 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         ];
 
         for (const [e0, e1] of edges) {
-          const a = Math.min(e0, e1);
-          const b = Math.max(e0, e1);
-          const key = `${a}_${b}`;
-          const neighbors = edgeToTriangles.get(key);
+          const ax = positionAttr.getX(e0);
+          const ay = positionAttr.getY(e0);
+          const az = positionAttr.getZ(e0);
+          const bx = positionAttr.getX(e1);
+          const by = positionAttr.getY(e1);
+          const bz = positionAttr.getZ(e1);
+
+          const keyA = `${ax},${ay},${az}`;
+          const keyB = `${bx},${by},${bz}`;
+          const edgeKey =
+            keyA < keyB ? `${keyA}|${keyB}` : `${keyB}|${keyA}`;
+
+          const neighbors = edgeToTriangles.get(edgeKey);
           if (!neighbors) {
             continue;
           }
+          console.log(`Edge ${edgeKey} has ${neighbors.length} neighbor(s)`);
           for (const neighbor of neighbors) {
             if (!visited[neighbor]) {
               visited[neighbor] = true;
@@ -764,9 +804,17 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
           }
         }
       }
+      
+      console.log('Flood-fill complete:', {
+        processedCount,
+        acceptedCount,
+        totalPoints: localPoints.length,
+        totalSamples: boundarySamples.length
+      });
 
       // Fallback: ensure we at least include the seed triangle.
       if (localPoints.length < 3) {
+        console.warn('Flood-fill found no triangles, using only seed triangle');
         localPoints.length = 0;
         boundarySamples.length = 0;
         localPoints.push(seedP0, seedP1, seedP2);
@@ -785,8 +833,15 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
 
       const planeFit = fitFacePlaneToPoints(samplePoints);
       if (!planeFit) {
+        console.error('Failed to fit plane to points');
         return;
       }
+      
+      console.log('Face plane fitted:', {
+        point: planeFit.point,
+        normal: planeFit.normal,
+        sampleCount: samplePoints.length
+      });
 
       // Visualize the included triangles in world space for debugging.
       const debugGroup = faceDebugGroupRef.current;
@@ -823,6 +878,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         debugGroup.add(debugMesh);
       }
 
+      console.log('Creating face connector with boundary samples:', boundarySamples.length);
       onCreateFaceConnector({
         partId: selectedPartId,
         plane: {
@@ -850,6 +906,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       const mode: "ball" | "socket" = isAddingBallConnector
       ? "ball"
       : "socket";
+      
+      console.log(`${mode} connector sample click detected at:`, localPoint);
 
       const existing = samplesRef.current;
       if (!existing || existing.partId !== selectedPartId) {
@@ -887,6 +945,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       });
 
       if (current.points.length < MIN_CONNECTOR_SAMPLES) {
+        console.log(`Need ${MIN_CONNECTOR_SAMPLES - current.points.length} more sample points`);
         return;
       }
 
@@ -896,14 +955,18 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         z: point.z,
       }));
 
+      console.log(`Fitting ${current.mode} to ${samplePoints.length} points...`);
       const fitResult = fitSphereToPoints(samplePoints);
 
       if (!fitResult) {
+        console.error('Failed to fit sphere to points');
         samplesRef.current = null;
         clearSampleMarkers(sampleMarkersGroupRef);
         setSamplingStatus(null);
         return;
       }
+      
+      console.log('Sphere fit result:', fitResult);
 
       if (current.mode === "ball") {
         onCreateBallConnector({

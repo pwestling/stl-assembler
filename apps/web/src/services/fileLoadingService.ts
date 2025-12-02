@@ -24,12 +24,14 @@ export interface LoadStlFilesResult {
  * @returns Promise resolving to loaded parts, their STL buffers, and any errors
  */
 export async function loadStlFiles(files: File[]): Promise<LoadStlFilesResult> {
+  console.log(`Loading ${files.length} STL file(s):`, files.map(f => f.name));
   const loadedParts: Part[] = [];
   const stlBuffers = new Map<string, ArrayBuffer>();
   const errors: Array<{ fileName: string; error: Error }> = [];
 
   for (const file of files) {
     try {
+      console.log(`Loading STL file: ${file.name} (${file.size} bytes)`);
       const loaded = await loadStlFromFile(file);
       const partId = createPartId();
       
@@ -37,22 +39,35 @@ export async function loadStlFiles(files: File[]): Promise<LoadStlFilesResult> {
         stlBuffers.set(partId, loaded.sourceBuffer);
       }
       
-      loadedParts.push({
+      const part = {
         id: partId,
         name: file.name,
         geometry: loaded.geometry,
         triangleCount: loaded.triangleCount,
         position: { x: 0, y: 0, z: 0 },
         rotation: { x: 0, y: 0, z: 0 },
+      };
+      loadedParts.push(part);
+      console.log(`Successfully loaded ${file.name}:`, {
+        partId: part.id,
+        triangleCount: part.triangleCount,
+        hasBuffer: !!loaded.sourceBuffer
       });
     } catch (error) {
-      errors.push({
+      const errorObj = {
         fileName: file.name,
         error: error instanceof Error ? error : new Error(String(error)),
-      });
+      };
+      errors.push(errorObj);
+      console.error(`Failed to load ${file.name}:`, errorObj.error);
     }
   }
 
+  console.log(`File loading complete:`, {
+    successCount: loadedParts.length,
+    errorCount: errors.length,
+    totalTriangles: loadedParts.reduce((sum, p) => sum + p.triangleCount, 0)
+  });
   return { loadedParts, stlBuffers, errors };
 }
 
@@ -67,14 +82,17 @@ export async function handleFileInputChange(
 ): Promise<LoadStlFilesResult | null> {
   const fileList = event.target.files;
   if (!fileList || fileList.length === 0) {
+    console.log('No files selected');
     return null;
   }
 
   const files = Array.from(fileList);
+  console.log('File input change detected, processing files...');
   const result = await loadStlFiles(files);
   
   // Reset input to allow re-selecting the same file(s)
   event.target.value = "";
+  console.log('File input reset');
   
   return result;
 }

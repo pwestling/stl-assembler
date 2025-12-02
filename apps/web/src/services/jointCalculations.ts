@@ -24,12 +24,19 @@ function radiansToDegrees(radians: number): number {
  * @returns Updated array of parts with the appropriate part repositioned.
  */
 export function applyJointToParts(parts: Part[], joint: Joint): Part[] {
+  console.log('applyJointToParts called with joint:', joint);
+  console.log('Parts count:', parts.length);
+  
   if (joint.type === "ball-socket") {
+    console.log('Applying ball-socket joint');
     return applyBallSocketJoint(parts, joint);
   }
   if (joint.type === "face-face") {
+    console.log('Applying face-face joint');
     return applyFaceFaceJoint(parts, joint);
   }
+  
+  console.warn('Unknown joint type:', joint);
   return parts;
 }
 
@@ -68,8 +75,23 @@ function applyBallSocketJoint(
   }
 
   if (!ballConnector || !socketConnector || !ballPart || !socketPart) {
+    console.error('Failed to find connectors or parts for ball-socket joint:', {
+      ballConnector: !!ballConnector,
+      socketConnector: !!socketConnector,
+      ballPart: !!ballPart,
+      socketPart: !!socketPart,
+      ballConnectorId: ballSocketJoint.ballConnectorId,
+      socketConnectorId: ballSocketJoint.socketConnectorId
+    });
     return parts;
   }
+  
+  console.log('Found ball-socket connectors:', {
+    ballPartId: ballPart.id,
+    socketPartId: socketPart.id,
+    ballCenter: ballConnector.sphere.center,
+    socketCenter: socketConnector.socket.center
+  });
 
   // Get current transforms
   const ballPosition = ballPart.position;
@@ -123,8 +145,14 @@ function applyBallSocketJoint(
 
   // Check for invalid axis
   if (!Number.isFinite(socketAxisWorld.x)) {
+    console.error('Invalid socket axis after transformation:', socketAxisWorld);
     return parts;
   }
+  
+  console.log('Socket world coordinates:', {
+    centerWorld: socketCenterWorld,
+    axisWorld: socketAxisWorld
+  });
 
   // Get ball connector center in local space
   const ballCenterLocal = new THREE.Vector3(
@@ -145,6 +173,14 @@ function applyBallSocketJoint(
 
   // Calculate new position for ball part
   const newBallPosition = targetCenterWorld.sub(ballCenterRotated);
+  
+  console.log('Ball-socket snap calculation:', {
+    ballCenterLocal: ballCenterLocal,
+    ballCenterRotated: ballCenterRotated,
+    targetCenterWorld: targetCenterWorld.clone(),
+    newBallPosition: newBallPosition,
+    offset: ballSocketJoint.offset
+  });
 
   // Update the ball part's position in the parts array
   return nextParts.map((part) => {
@@ -192,8 +228,23 @@ function applyFaceFaceJoint(
   }
 
   if (!faceA || !faceB || !partA || !partB) {
+    console.error('Failed to find connectors or parts for face-face joint:', {
+      faceA: !!faceA,
+      faceB: !!faceB,
+      partA: !!partA,
+      partB: !!partB,
+      faceAConnectorId: joint.faceAConnectorId,
+      faceBConnectorId: joint.faceBConnectorId
+    });
     return parts;
   }
+  
+  console.log('Found face-face connectors:', {
+    partAId: partA.id,
+    partBId: partB.id,
+    faceANormal: faceA.plane.normal,
+    faceBNormal: faceB.plane.normal
+  });
 
   const partARotation = partA.rotation;
   const partAPosition = partA.position;
@@ -232,6 +283,7 @@ function applyFaceFaceJoint(
     .add(positionAVec);
 
   if (!Number.isFinite(normalAWorld.x)) {
+    console.error('Invalid face A normal after transformation:', normalAWorld);
     return parts;
   }
 
@@ -241,6 +293,7 @@ function applyFaceFaceJoint(
     z: normalAWorld.z,
   });
   if (!basisA) {
+    console.error('Failed to compute basis for face A normal:', normalAWorld);
     return parts;
   }
 
@@ -280,6 +333,7 @@ function applyFaceFaceJoint(
 
   const basisBLocal = computeFaceBasisFromNormal(faceB.plane.normal);
   if (!basisBLocal) {
+    console.error('Failed to compute basis for face B normal:', faceB.plane.normal);
     return parts;
   }
 
@@ -348,6 +402,21 @@ function applyFaceFaceJoint(
     y: radiansToDegrees(eulerBNew.y),
     z: radiansToDegrees(eulerBNew.z),
   };
+  
+  console.log('Face-face snap calculation:', {
+    normalAWorld: normalAWorld,
+    targetNormalWorld: targetNormalWorld,
+    pointAWorld: pointAWorld,
+    pointBLocal: pointBLocal,
+    targetAnchorWorld: targetAnchorWorld.clone(),
+    newPosition: newPositionVec,
+    oldRotation: partB.rotation,
+    newRotation: newRotation,
+    offset: joint.offset,
+    slideX: joint.slideX,
+    slideY: joint.slideY,
+    twistDeg: joint.twistDeg
+  });
 
   return nextParts.map((part) =>
     part.id !== partB.id

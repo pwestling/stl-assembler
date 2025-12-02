@@ -51,6 +51,12 @@ export function calculatePivotRotation(
   nextRotation: { x: number; y: number; z: number },
   prevPosition: { x: number; y: number; z: number },
 ): { x: number; y: number; z: number } {
+  console.log('Calculating pivot rotation:', {
+    pivotLocal,
+    prevRotation,
+    nextRotation,
+    prevPosition
+  });
   // Convert rotations to Euler angles
   const prevEuler = new THREE.Euler(
     degreesToRadians(prevRotation.x),
@@ -88,11 +94,19 @@ export function calculatePivotRotation(
     .clone()
     .sub(pivotRotatedAfter);
 
-  return {
+  const result = {
     x: nextPositionVec.x,
     y: nextPositionVec.y,
     z: nextPositionVec.z,
   };
+  
+  console.log('Pivot rotation result:', {
+    worldPivotBefore,
+    pivotRotatedAfter,
+    nextPosition: result
+  });
+  
+  return result;
 }
 
 /**
@@ -104,6 +118,11 @@ export function applyPartTransform(
   update: PartTransformUpdate,
   selectedConnectorId: string | null,
 ): Part {
+  console.log('Applying part transform:', {
+    partId: part.id,
+    update,
+    selectedConnectorId
+  });
   const nextPosition = {
     ...part.position,
     ...(update.position ?? {}),
@@ -127,6 +146,7 @@ export function applyPartTransform(
   const pivotBall = findPivotBallConnector(part, selectedConnectorId);
   if (!pivotBall) {
     // No ball connector, rotate around origin
+    console.log('No ball connector found for pivot, rotating around origin');
     return {
       ...part,
       position: nextPosition,
@@ -147,6 +167,13 @@ export function applyPartTransform(
     nextRotation,
     part.position,
   );
+
+  console.log('Transform with pivot:', {
+    partId: part.id,
+    pivotBallId: pivotBall.id,
+    pivotLocal,
+    adjustedPosition
+  });
 
   return {
     ...part,

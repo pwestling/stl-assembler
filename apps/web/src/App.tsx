@@ -127,6 +127,7 @@ export function App() {
 
   const handleCreateBallConnector = useCallback(
     (options: { partId: string; sphere: ConnectorSphere }) => {
+      console.log('Creating ball connector:', options);
       setParts((current) =>
         current.map((part) => {
           if (part.id !== options.partId) {
@@ -142,6 +143,12 @@ export function App() {
             sphere: options.sphere,
           };
 
+          console.log('Added ball connector to part:', {
+            partId: part.id,
+            connectorId: newConnector.id,
+            sphere: newConnector.sphere
+          });
+
           return {
             ...part,
             connectors: [...existingConnectors, newConnector],
@@ -155,6 +162,7 @@ export function App() {
 
   const handleCreateSocketConnector = useCallback(
     (options: { partId: string; socket: ConnectorSocket }) => {
+      console.log('Creating socket connector:', options);
       setParts((current) =>
         current.map((part) => {
           if (part.id !== options.partId) {
@@ -173,6 +181,12 @@ export function App() {
             label: `Socket ${existingSockets.length + 1}`,
             socket: options.socket,
           };
+
+          console.log('Added socket connector to part:', {
+            partId: part.id,
+            connectorId: newConnector.id,
+            socket: newConnector.socket
+          });
 
           return {
             ...part,
@@ -194,6 +208,11 @@ export function App() {
       };
       boundarySamples: { x: number; y: number; z: number }[];
     }) => {
+      console.log('Creating face connector:', {
+        partId: options.partId,
+        plane: options.plane,
+        sampleCount: options.boundarySamples.length
+      });
       setParts((current) =>
         current.map((part) => {
           if (part.id !== options.partId) {
@@ -214,6 +233,13 @@ export function App() {
             boundarySamples: options.boundarySamples,
           };
 
+          console.log('Added face connector to part:', {
+            partId: part.id,
+            connectorId: newConnector.id,
+            plane: newConnector.plane,
+            boundarySamples: newConnector.boundarySamples.length
+          });
+
           return {
             ...part,
             connectors: [...existingConnectors, newConnector],
@@ -227,6 +253,7 @@ export function App() {
 
   const handleCreateJoint = useCallback(
     (options: { ballConnectorId: string; socketConnectorId: string }) => {
+      console.log('Creating/updating ball-socket joint:', options);
       setJoints((current) => {
         const nextJoint: Joint = {
           id: createJointId(),
@@ -237,10 +264,12 @@ export function App() {
           twistDeg: 0,
         };
         if (current.length === 0) {
+          console.log('Created new ball-socket joint:', nextJoint);
           return [nextJoint];
         }
         const [firstJoint] = current;
         if (firstJoint.type !== "ball-socket") {
+          console.log('Replaced existing non-ball-socket joint with new ball-socket joint');
           return [nextJoint, ...current.slice(1)];
         }
         const updatedFirst: Joint = {
@@ -250,6 +279,7 @@ export function App() {
           offset: 0,
           twistDeg: 0,
         };
+        console.log('Updated existing ball-socket joint:', updatedFirst);
         return [updatedFirst, ...current.slice(1)];
       });
     },
@@ -273,6 +303,7 @@ export function App() {
 
   const handleCreateFaceJoint = useCallback(
     (options: { faceAConnectorId: string; faceBConnectorId: string }) => {
+      console.log('Creating/updating face-face joint:', options);
       setJoints((current) => {
         const nextJoint: Joint = {
           id: createJointId(),
@@ -285,10 +316,12 @@ export function App() {
           twistDeg: 0,
         };
         if (current.length === 0) {
+          console.log('Created new face-face joint:', nextJoint);
           return [nextJoint];
         }
         const [firstJoint] = current;
         if (firstJoint.type !== "face-face") {
+          console.log('Replaced existing non-face-face joint with new face-face joint');
           return [nextJoint, ...current.slice(1)];
         }
         const updatedFirst: Joint = {
@@ -296,6 +329,7 @@ export function App() {
           faceAConnectorId: options.faceAConnectorId,
           faceBConnectorId: options.faceBConnectorId,
         };
+        console.log('Updated existing face-face joint:', updatedFirst);
         return [updatedFirst, ...current.slice(1)];
       });
     },
@@ -331,7 +365,12 @@ export function App() {
   );
 
   const handleSnapActiveJoint = useCallback(() => {
-    setJointApplicationVersion((current) => current + 1);
+    console.log('Snap active joint triggered');
+    setJointApplicationVersion((current) => {
+      const newVersion = current + 1;
+      console.log('Joint application version incremented to:', newVersion);
+      return newVersion;
+    });
   }, []);
 
   const handleClearProject = useCallback(() => {
@@ -404,13 +443,20 @@ export function App() {
 
   useEffect(() => {
     if (joints.length === 0) {
+      console.log('No joints to apply');
       return;
     }
 
     const [activeJoint] = joints;
     if (!activeJoint) {
+      console.log('No active joint found');
       return;
     }
+
+    console.log('Applying joint due to version change:', {
+      jointApplicationVersion,
+      activeJoint
+    });
 
     setParts((currentParts) =>
       applyJointToParts(currentParts, activeJoint),
