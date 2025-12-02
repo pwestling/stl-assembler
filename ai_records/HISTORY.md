@@ -222,3 +222,19 @@
   - ADR: `ai_records/multi-joint-lifecycle-ui/ADR.md`
   - TESTING: `ai_records/multi-joint-lifecycle-ui/TESTING.md`
   - COMMITS: `ai_records/multi-joint-lifecycle-ui/COMMITS.md`
+
+## propagate-connected-part-transforms
+
+- **Description**: Propagate transforms to all parts connected via joints on the same side of the active joint, so that adjusting one joint does not disturb the fit of others.
+- **Date**: 2025-12-02
+- **Summary**:
+  - Introduced a part–joint connectivity graph service to compute connected components of parts while excluding traversal across the active joint.
+  - Added transform propagation helpers that derive a rigid-body delta from the edited or snapped part and apply it to all parts on the moving side of the active joint.
+  - Wired the parts panel transform controls to use the propagation helpers when an active joint involves the edited part, falling back to single-part edits otherwise.
+  - Updated snap-to-joint behavior so that snapping the active joint applies the same rigid-body delta to all parts connected via non-active joints on the moving side.
+  - Added a Bun harness to validate connectivity and propagation behavior for both manual transforms and snap-to-joint flows.
+- **Files**:
+  - PLAN: `ai_records/propagate-connected-part-transforms/PLAN.md`
+  - ADR: `ai_records/propagate-connected-part-transforms/ADR.md`
+  - TESTING: `ai_records/propagate-connected-part-transforms/TESTING.md`
+  - COMMITS: `ai_records/propagate-connected-part-transforms/COMMITS.md`

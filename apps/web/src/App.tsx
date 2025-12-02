@@ -15,8 +15,10 @@ import {
   saveProject as saveProjectSnapshot,
   type ProjectState,
 } from "./projectPersistence";
-import { applyJointToParts } from "./services/jointCalculations";
-import { applyPartTransform } from "./services/transformUtilities";
+import {
+  applyJointSnapWithPropagation,
+  applyPropagatedPartTransform,
+} from "./services/transformPropagation";
 import { handleFileInputChange as processFileInput } from "./services/fileLoadingService";
 import "./styles.css";
 
@@ -73,16 +75,18 @@ export function App() {
 
   const handleChangePartTransform = useCallback(
     (partId: string, update: PartTransformUpdate) => {
-      setParts((current) =>
-        current.map((part) => {
-          if (part.id !== partId) {
-            return part;
-          }
-          return applyPartTransform(part, update, selectedConnectorId);
+      setParts((currentParts) =>
+        applyPropagatedPartTransform({
+          parts: currentParts,
+          joints,
+          partId,
+          update,
+          selectedConnectorId,
+          activeJointId,
         }),
       );
     },
-    [selectedConnectorId],
+    [joints, selectedConnectorId, activeJointId],
   );
 
   const handleFrameSelectedPart = useCallback(() => {
@@ -448,7 +452,7 @@ export function App() {
     });
 
     setParts((currentParts) =>
-      applyJointToParts(currentParts, activeJoint),
+      applyJointSnapWithPropagation(currentParts, joints, activeJoint),
     );
   }, [jointApplicationVersion]);
 
