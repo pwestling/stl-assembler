@@ -256,38 +256,20 @@ export function App() {
     (options: { ballConnectorId: string; socketConnectorId: string }) => {
       console.log('Creating/updating ball-socket joint:', options);
       setJoints((current) => {
-        const [firstJoint] = current;
-
-        if (!firstJoint || firstJoint.type !== "ball-socket") {
-          const nextJoint: Joint = {
-            id: createJointId(),
-            type: "ball-socket",
-            ballConnectorId: options.ballConnectorId,
-            socketConnectorId: options.socketConnectorId,
-            offset: 0,
-            twistDeg: 0,
-          };
-          console.log('Created new ball-socket joint:', nextJoint);
-          setActiveJointId(nextJoint.id);
-          if (!firstJoint) {
-            return [nextJoint];
-          }
-          return [nextJoint, ...current.slice(1)];
-        }
-
-        const updatedFirst: Joint = {
-          ...firstJoint,
+        const nextJoint: Joint = {
+          id: createJointId(),
+          type: "ball-socket",
           ballConnectorId: options.ballConnectorId,
           socketConnectorId: options.socketConnectorId,
           offset: 0,
           twistDeg: 0,
         };
-        console.log('Updated existing ball-socket joint:', updatedFirst);
-        setActiveJointId(updatedFirst.id);
-        return [updatedFirst, ...current.slice(1)];
+        console.log('Created new ball-socket joint:', nextJoint);
+        setActiveJointId(nextJoint.id);
+        return [...current, nextJoint];
       });
     },
-    [setActiveJointId],
+    [],
   );
 
   const handleChangeJointOffset = useCallback(
@@ -315,38 +297,22 @@ export function App() {
     (options: { faceAConnectorId: string; faceBConnectorId: string }) => {
       console.log('Creating/updating face-face joint:', options);
       setJoints((current) => {
-        const [firstJoint] = current;
-
-        if (!firstJoint || firstJoint.type !== "face-face") {
-          const nextJoint: Joint = {
-            id: createJointId(),
-            type: "face-face",
-            faceAConnectorId: options.faceAConnectorId,
-            faceBConnectorId: options.faceBConnectorId,
-            offset: 0,
-            slideX: 0,
-            slideY: 0,
-            twistDeg: 0,
-          };
-          console.log('Created new face-face joint:', nextJoint);
-          setActiveJointId(nextJoint.id);
-          if (!firstJoint) {
-            return [nextJoint];
-          }
-          return [nextJoint, ...current.slice(1)];
-        }
-
-        const updatedFirst: Joint = {
-          ...firstJoint,
+        const nextJoint: Joint = {
+          id: createJointId(),
+          type: "face-face",
           faceAConnectorId: options.faceAConnectorId,
           faceBConnectorId: options.faceBConnectorId,
+          offset: 0,
+          slideX: 0,
+          slideY: 0,
+          twistDeg: 0,
         };
-        console.log('Updated existing face-face joint:', updatedFirst);
-        setActiveJointId(updatedFirst.id);
-        return [updatedFirst, ...current.slice(1)];
+        console.log('Created new face-face joint:', nextJoint);
+        setActiveJointId(nextJoint.id);
+        return [...current, nextJoint];
       });
     },
-    [setActiveJointId],
+    [],
   );
 
   const handleChangeFaceJointParams = useCallback(

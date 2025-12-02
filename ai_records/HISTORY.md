@@ -207,3 +207,18 @@
   - ADR: `ai_records/add-joint-selection-ui/ADR.md`
   - TESTING: `ai_records/add-joint-selection-ui/TESTING.md`
   - COMMITS: `ai_records/add-joint-selection-ui/COMMITS.md`
+
+## multi-joint-lifecycle-ui
+
+- **Description**: Refine joint creation and lifecycle so multiple joints can coexist, be selected, edited, and re-snapped without being implicitly overwritten.
+- **Date**: 2025-12-02
+- **Summary**:
+  - Changed ball–socket and face–face joint creation so each create action appends a new joint with a stable ID instead of reusing the first joint of that type.
+  - Reworked the Joints panel so connector dropdowns configure new joint endpoints, \"Create joint\" buttons are the only place joint objects are created, and a single \"Snap active joint\" button applies whichever joint is currently active.
+  - Kept `activeJointId` as the source of truth for editing and snapping, with the connector-scoped list in the parts panel used to select which joint is active; editing controls now apply only to that joint.
+  - Verified via existing Bun harnesses that transform math, joint application, and project persistence remain correct after the lifecycle changes.
+- **Files**:
+  - PLAN: `ai_records/multi-joint-lifecycle-ui/PLAN.md`
+  - ADR: `ai_records/multi-joint-lifecycle-ui/ADR.md`
+  - TESTING: `ai_records/multi-joint-lifecycle-ui/TESTING.md`
+  - COMMITS: `ai_records/multi-joint-lifecycle-ui/COMMITS.md`

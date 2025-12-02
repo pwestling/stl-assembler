@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Joint, Part } from "./parts";
 
 interface JointsPanelProps {
@@ -67,39 +68,71 @@ export function JointsPanel({
     joints.find((joint) => joint.id === activeJointId) ?? null;
 
   const activeBallSocketJoint =
-    (activeJoint && activeJoint.type === "ball-socket"
-      ? activeJoint
-      : joints.find((joint) => joint.type === "ball-socket") ?? null);
+    activeJoint && activeJoint.type === "ball-socket" ? activeJoint : null;
   const activeFaceJoint =
-    (activeJoint && activeJoint.type === "face-face"
-      ? activeJoint
-      : joints.find((joint) => joint.type === "face-face") ?? null);
+    activeJoint && activeJoint.type === "face-face" ? activeJoint : null;
 
   const hasBallConnectors =
     ballConnectors.length > 0 && socketConnectors.length > 0;
   const hasFaceConnectors = faceConnectors.length > 1;
+
+  const [newBallConnectorId, setNewBallConnectorId] = useState<string | null>(
+    null,
+  );
+  const [newSocketConnectorId, setNewSocketConnectorId] = useState<
+    string | null
+  >(null);
+  const [newFaceAConnectorId, setNewFaceAConnectorId] = useState<
+    string | null
+  >(null);
+  const [newFaceBConnectorId, setNewFaceBConnectorId] = useState<
+    string | null
+  >(null);
+
+  const effectiveBallConnectorId =
+    (newBallConnectorId &&
+      ballConnectors.some((entry) => entry.id === newBallConnectorId) &&
+      newBallConnectorId) ||
+    ballConnectors[0]?.id ||
+    "";
+
+  const effectiveSocketConnectorId =
+    (newSocketConnectorId &&
+      socketConnectors.some(
+        (entry) => entry.id === newSocketConnectorId,
+      ) &&
+      newSocketConnectorId) ||
+    socketConnectors[0]?.id ||
+    "";
+
+  const effectiveFaceAConnectorId =
+    (newFaceAConnectorId &&
+      faceConnectors.some((entry) => entry.id === newFaceAConnectorId) &&
+      newFaceAConnectorId) ||
+    faceConnectors[0]?.id ||
+    "";
+
+  const effectiveFaceBConnectorId =
+    (newFaceBConnectorId &&
+      faceConnectors.some((entry) => entry.id === newFaceBConnectorId) &&
+      newFaceBConnectorId) ||
+    faceConnectors[1]?.id ||
+    faceConnectors[0]?.id ||
+    "";
 
   function handleCreateBallJointClick() {
     if (!hasBallConnectors) {
       return;
     }
 
-    if (!activeBallSocketJoint) {
-      const ballConnectorId = ballConnectors[0]?.id;
-      const socketConnectorId = socketConnectors[0]?.id;
-      if (!ballConnectorId || !socketConnectorId) {
-        return;
-      }
-      onCreateJoint({ ballConnectorId, socketConnectorId });
-      onSnapActiveJoint();
+    if (!effectiveBallConnectorId || !effectiveSocketConnectorId) {
       return;
     }
 
     onCreateJoint({
-      ballConnectorId: activeBallSocketJoint.ballConnectorId,
-      socketConnectorId: activeBallSocketJoint.socketConnectorId,
+      ballConnectorId: effectiveBallConnectorId,
+      socketConnectorId: effectiveSocketConnectorId,
     });
-    onSnapActiveJoint();
   }
 
   function handleCreateFaceJointClick() {
@@ -107,13 +140,8 @@ export function JointsPanel({
       return;
     }
 
-    let faceAConnectorId =
-      activeFaceJoint?.faceAConnectorId ?? faceConnectors[0]?.id ?? null;
-    let faceBConnectorId =
-      activeFaceJoint?.faceBConnectorId ??
-      faceConnectors[1]?.id ??
-      faceConnectors[0]?.id ??
-      null;
+    let faceAConnectorId = effectiveFaceAConnectorId || null;
+    let faceBConnectorId = effectiveFaceBConnectorId || null;
 
     if (!faceAConnectorId || !faceBConnectorId) {
       return;
@@ -133,12 +161,23 @@ export function JointsPanel({
       faceAConnectorId,
       faceBConnectorId,
     });
-    onSnapActiveJoint();
   }
 
   return (
     <div className="joints-panel-root">
       <h3 className="joints-panel-title">Joints</h3>
+
+      {activeJoint && (
+        <div className="joints-panel-row">
+          <button
+            type="button"
+            className="secondary-button joints-panel-create-button"
+            onClick={onSnapActiveJoint}
+          >
+            Snap active joint
+          </button>
+        </div>
+      )}
 
       {/* Ball–socket joints */}
       <div className="joints-panel-section">
@@ -157,20 +196,12 @@ export function JointsPanel({
                   <select
                     className="joints-panel-select"
                     value={
-                      activeBallSocketJoint?.ballConnectorId ??
-                      ballConnectors[0]?.id ??
-                      ""
+                      hasBallConnectors ? effectiveBallConnectorId : ""
                     }
                     onChange={(event) => {
                       const nextId = event.currentTarget.value || null;
                       if (nextId) {
-                        onCreateJoint({
-                          ballConnectorId: nextId,
-                          socketConnectorId:
-                            activeBallSocketJoint?.socketConnectorId ??
-                            socketConnectors[0]?.id ??
-                            "",
-                        });
+                        setNewBallConnectorId(nextId);
                         onSelectConnector(nextId);
                       }
                     }}
@@ -187,20 +218,12 @@ export function JointsPanel({
                   <select
                     className="joints-panel-select"
                     value={
-                      activeBallSocketJoint?.socketConnectorId ??
-                      socketConnectors[0]?.id ??
-                      ""
+                      hasBallConnectors ? effectiveSocketConnectorId : ""
                     }
                     onChange={(event) => {
                       const nextId = event.currentTarget.value || null;
                       if (nextId) {
-                        onCreateJoint({
-                          ballConnectorId:
-                            activeBallSocketJoint?.ballConnectorId ??
-                            ballConnectors[0]?.id ??
-                            "",
-                          socketConnectorId: nextId,
-                        });
+                        setNewSocketConnectorId(nextId);
                         onSelectConnector(nextId);
                       }
                     }}
@@ -219,7 +242,7 @@ export function JointsPanel({
                 onClick={handleCreateBallJointClick}
                 disabled={!hasBallConnectors}
               >
-                Snap ball to socket
+                Create ball–socket joint
               </button>
             </div>
             {activeBallSocketJoint && (
@@ -273,28 +296,12 @@ export function JointsPanel({
                   <select
                     className="joints-panel-select"
                     value={
-                      activeFaceJoint?.faceAConnectorId ??
-                      faceConnectors[0]?.id ??
-                      ""
+                      hasFaceConnectors ? effectiveFaceAConnectorId : ""
                     }
                     onChange={(event) => {
                       const nextId = event.currentTarget.value || null;
-                      if (nextId && activeFaceJoint) {
-                        onCreateFaceJoint({
-                          faceAConnectorId: nextId,
-                          faceBConnectorId:
-                            activeFaceJoint.faceBConnectorId,
-                        });
-                        onSelectConnector(nextId);
-                      } else if (nextId && !activeFaceJoint) {
-                        const alternative =
-                          faceConnectors.find(
-                            (entry) => entry.id !== nextId,
-                          ) ?? faceConnectors[0];
-                        onCreateFaceJoint({
-                          faceAConnectorId: nextId,
-                          faceBConnectorId: alternative.id,
-                        });
+                      if (nextId) {
+                        setNewFaceAConnectorId(nextId);
                         onSelectConnector(nextId);
                       }
                     }}
@@ -311,32 +318,12 @@ export function JointsPanel({
                   <select
                     className="joints-panel-select"
                     value={
-                      activeFaceJoint?.faceBConnectorId ??
-                      faceConnectors[1]?.id ??
-                      faceConnectors[0]?.id ??
-                      ""
+                      hasFaceConnectors ? effectiveFaceBConnectorId : ""
                     }
                     onChange={(event) => {
                       const nextId = event.currentTarget.value || null;
-                      if (!nextId) {
-                        return;
-                      }
-                      if (activeFaceJoint) {
-                        onCreateFaceJoint({
-                          faceAConnectorId:
-                            activeFaceJoint.faceAConnectorId,
-                          faceBConnectorId: nextId,
-                        });
-                        onSelectConnector(nextId);
-                      } else {
-                        const alternative =
-                          faceConnectors.find(
-                            (entry) => entry.id !== nextId,
-                          ) ?? faceConnectors[0];
-                        onCreateFaceJoint({
-                          faceAConnectorId: alternative.id,
-                          faceBConnectorId: nextId,
-                        });
+                      if (nextId) {
+                        setNewFaceBConnectorId(nextId);
                         onSelectConnector(nextId);
                       }
                     }}
@@ -355,7 +342,7 @@ export function JointsPanel({
                 onClick={handleCreateFaceJointClick}
                 disabled={!hasFaceConnectors}
               >
-                Snap face to face
+                Create face–face joint
               </button>
             </div>
             {activeFaceJoint && (
