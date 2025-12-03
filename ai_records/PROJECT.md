@@ -92,7 +92,9 @@ Instead of using Blender/Fusion to manually rotate/translate parts until pegs ro
   * Per-part visibility toggles.
 * Connector types:
 
-  * `ball`, `socket`, `peg`, `hole`.
+  * `ball`, `socket` (implemented)
+  * `face` (implemented for face-to-face joints)
+  * `peg`, `hole` (future)
 * Joint creation between compatible connectors (ball↔socket, peg↔hole).
 * Joint inspector:
 
@@ -294,10 +296,12 @@ These should be mentioned now and reserved for later milestones:
     * Select from connectors list (with type filter).
 * Validation:
 
-  * Only allow:
+  * Only allow compatible connector pairs:
 
-    * `ball` ↔ `socket`.
-    * `peg` ↔ `hole`.
+    * `ball` ↔ `socket`
+    * `face` ↔ `face`
+    * `peg` ↔ `hole` (future)
+  * Enforce single parent constraint (no cycles in hierarchy)
 * Behavior:
 
   * Compute transform for movable part (e.g., part containing connector A):
@@ -409,6 +413,13 @@ These should be mentioned now and reserved for later milestones:
 
   * Evergreen desktop Chrome, Firefox, Edge.
   * No mobile guarantee for v1; UI should degrade gracefully.
+  
+* **Architecture Quality**
+
+  * Clean separation of concerns via Domain-Driven Design
+  * Comprehensive unit test coverage for domain logic
+  * Integration tests for complex workflows
+  * E2E tests for critical user journeys
 * **Security & privacy**
 
   * No STL or project data leaves browser.
@@ -420,42 +431,58 @@ These should be mentioned now and reserved for later milestones:
 
 ### 7.1 Tech Stack
 
-* **Language:** TypeScript.
-* **3D engine:** Three.js.
-* **UI framework:** React (proposed), but pluggable.
-* **Build tooling:** Vite/ESBuild (fast dev, simple config).
-* **Storage:** IndexedDB via a small wrapper.
+* **Language:** TypeScript with strict mode enabled.
+* **3D engine:** Three.js with custom abstraction layer.
+* **UI framework:** SolidJS (chosen for fine-grained reactivity and better 3D performance).
+* **State Management:** Zustand with Immer for immutable updates.
+* **Build tooling:** Vite with Bun for package management and testing.
+* **Storage:** IndexedDB with repository pattern abstraction.
+* **Testing:** Vitest (unit/integration), Playwright (E2E).
+* **Code Quality:** Biome for linting/formatting, TypeScript strict checks.
 
-### 7.2 Logical Modules
+### 7.2 Logical Modules (Domain-Driven Architecture)
 
-1. **UI Layer**
+1. **Presentation Layer (UI)**
 
-   * Components:
+   * SolidJS components with minimal business logic:
+     * Viewport3D component (WebGL canvas).
+     * Parts panel (list with visibility toggles).
+     * Connectors panel (creation and management).
+     * Joints panel / inspector (parameters and controls).
+   * Dispatches commands to application layer.
+   * Subscribes to queries for reactive updates.
 
-     * Viewport.
-     * Parts panel.
-     * Connectors panel.
-     * Joints panel / inspector.
-   * Orchestrates user intent → actions in app state.
+2. **Application Layer**
 
-2. **App State**
+   * **Commands:** Action handlers that orchestrate domain operations:
+     * `AddPartCommand`, `CreateJointCommand`, `UpdateJointTransformCommand`.
+   * **Queries:** Selectors for computed state:
+     * `getVisibleParts()`, `getWorldTransform()`, `getJointHierarchy()`.
+   * **Store:** Zustand store with domain entity maps.
+   * **Event Bus:** Domain event propagation.
 
-   * Central store (e.g., Zustand/Recoil):
+3. **Domain Layer**
 
-     * `Project` data.
-     * Selection state.
-     * UI mode (connector creation mode, transform mode, etc.).
+   * **Entities:** Core business objects with behavior:
+     * `Part` (with local transform, parent joint reference).
+     * `Joint` (with parent/child relationships, joint-space transforms).
+     * `Connector` (Ball, Socket, Peg, Hole, Face subtypes).
+   * **Value Objects:** Immutable data structures:
+     * `Transform3D`, `Vector3`, `Quaternion`, `CoordinateFrame`.
+     * `JointTransform` (translation + rotation in joint space).
+   * **Services:** Domain logic orchestration:
+     * `TransformHierarchy` (parent-child transform management).
+     * `JointSolver` (connector alignment calculations).
+     * `ConnectorDetector` (geometry analysis).
 
-3. **3D View & Picking**
+4. **Infrastructure Layer**
 
-   * Three.js scene, camera, renderer.
-   * Raycasting for:
+   * **3D Rendering:** Three.js abstraction with render-on-demand.
+   * **Persistence:** Repository pattern over IndexedDB.
+   * **STL Processing:** Parser with future WASM integration points.
+   * **Geometry Engine:** TypeScript implementations with WASM-ready interfaces.
 
-     * Part selection.
-     * Connector point selection.
-   * Visual gizmos for connectors/joints.
-
-4. **Geometry Engine (TS implementation, WASM-ready)**
+### 7.3 Geometry Engine (TS implementation, WASM-ready)
 
    ```ts
    interface Vec3 { x: number; y: number; z: number; }
@@ -492,22 +519,25 @@ These should be mentioned now and reserved for later milestones:
 TypeScript-ish definitions:
 
 ```ts
-type ConnectorType = "ball" | "socket" | "peg" | "hole"; // extensible
+type ConnectorType = "ball" | "socket" | "face" | "peg" | "hole"; // extensible
 
 interface Part {
   id: string;
   name: string;
-  stlSourceId: string;      // key into STL store
-  transform: number[];      // 4x4 column-major matrix (length 16)
+  stlSourceId: string;         // key into STL store
+  localTransform: number[];    // 4x4 matrix relative to parent (via joint)
+  parentJointId: string | null; // null for root parts
 }
 
 interface Connector {
   id: string;
   partId: string;
   type: ConnectorType;
-  center: [number, number, number];
-  axis: [number, number, number]; // normalized; may be ignored for pure balls
-  radius?: number;                // sphere or cylinder radius
+  center: [number, number, number];  // in part's local space
+  axis: [number, number, number];    // normalized direction vector
+  radius?: number;                   // sphere or cylinder radius
+  // Face connectors also have:
+  boundarySamples?: Array<[number, number, number]>; // for visualization
   // Future fields for keyed connectors:
   // keyProfileId?: string;
   // snapAnglesDeg?: number[];
@@ -515,10 +545,15 @@ interface Connector {
 
 interface Joint {
   id: string;
-  connectorAId: string;
-  connectorBId: string;
-  offset: number;   // translation along axis, in model units (assumed mm)
-  twistDeg: number; // rotation around axis, in degrees
+  parentPartId: string;     // the fixed/parent part
+  childPartId: string;      // the moving/child part  
+  parentConnectorId: string; // connector on parent part
+  childConnectorId: string;  // connector on child part
+  // Transform in joint coordinate space:
+  jointTransform: {
+    translation: [number, number, number]; // offset in joint coordinates
+    rotation: [number, number, number];    // euler angles or quaternion
+  };
 }
 
 interface Project {
@@ -575,7 +610,42 @@ interface StlSource {
     * Fit 2D circle → radius; refine axis via PCA if needed.
 * Cylinder axis direction is consistent, but sign may be flipped; choose sign such that axis points “outward” from part (based on click vs local geometry).
 
-### 9.3 Joint Transform Computation
+### 9.3 Transform Hierarchy System
+
+The application uses a parent-child hierarchy for transforms, similar to 3D software like Blender:
+
+* **Local Transforms:** Each part stores its transform relative to its parent (not world space).
+* **Parent-Child Relationships:** Joints define which part is the parent and which is the child.
+* **World Transform Computation:** Calculated by composing transforms up the hierarchy.
+* **Root Parts:** Parts with no parent joint use their local transform as world transform.
+
+Benefits:
+* Joint adjustments only modify the joint transform, not part transforms.
+* Moving a parent automatically moves all descendants.
+* Multiple joints can be adjusted independently without interference.
+
+### 9.4 Joint Coordinate Systems
+
+Each joint type defines its own coordinate system:
+
+* **Ball-Socket Joint:**
+  * Origin: Ball/socket center
+  * Z-axis: From ball center through socket opening  
+  * X/Y axes: Perpendicular plane for rotation
+
+* **Peg-Hole Joint:**
+  * Origin: Peg tip or hole entrance
+  * Z-axis: Along peg/hole axis (insertion direction)
+  * X/Y axes: Perpendicular to insertion axis
+
+* **Face-Face Joint (implemented):**
+  * Origin: Face centroid
+  * Z-axis: Face normal
+  * X-axis: Aligned with longest edge or primary feature
+
+All joints support full 6DOF transforms in their coordinate space.
+
+### 9.5 Joint Transform Computation
 
 Given:
 
@@ -599,6 +669,13 @@ Steps:
 Twist:
 
 * Twist is additional rotation around joint axis applied after alignment.
+
+**Transform Hierarchy Flow:**
+1. Parent part world transform is known (or computed recursively)
+2. Parent connector frame is transformed to world space
+3. Joint transform is applied in joint coordinate space
+4. Child's required local transform is calculated to align its connector
+5. All descendants update their world transforms accordingly
 
 ---
 
